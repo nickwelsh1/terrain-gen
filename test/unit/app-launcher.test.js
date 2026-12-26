@@ -19,10 +19,27 @@ describe('App Launcher Module', () => {
             expect(appIds).toContain('exploregame');
             expect(appIds).toContain('sleep-doh');
             expect(appIds).toContain('webrtc-chat');
+            expect(appIds).toContain('tpaint');
+            expect(appIds).toContain('ereader-links');
             expect(appIds).toContain('triangle-ships');
             expect(appIds).toContain('pixelart-ships');
             expect(appIds).toContain('create-splatters');
             expect(appIds).toContain('babylon-test-2');
+        });
+
+        it('includes Tablet Paint and eReader Links as external projects', () => {
+            expect(APPS.find(a => a.id === 'tpaint')).toMatchObject({
+                title: 'Tablet Paint',
+                path: 'https://tpaint.nickwelsh.workers.dev/',
+                section: 'projects',
+                external: true,
+            });
+            expect(APPS.find(a => a.id === 'ereader-links')).toMatchObject({
+                title: 'eReader Links',
+                path: 'https://dungeoncrawl-784.pages.dev/links',
+                section: 'projects',
+                external: true,
+            });
         });
 
         it('has valid titles, paths, and icons for each app', () => {
