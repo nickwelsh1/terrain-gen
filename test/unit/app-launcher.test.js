@@ -7,7 +7,8 @@ describe('App Launcher Module', () => {
         it('contains all internal and external apps', () => {
             expect(APPS.length).toBeGreaterThanOrEqual(2);
             const appIds = APPS.map(a => a.id);
-            expect(appIds).toContain('index');
+            expect(appIds).toContain('home');
+            expect(appIds).toContain('heightmap');
             expect(appIds).toContain('webgpu');
             expect(appIds).toContain('erodemountains');
             expect(appIds).toContain('dunes');
@@ -58,6 +59,12 @@ describe('App Launcher Module', () => {
             expect(isPageActive('index.html', '/index.html')).toBe(true);
             expect(isPageActive('index.html', '/terrain-gen/index.html')).toBe(true);
             expect(isPageActive('index.html', '/webgpu.html')).toBe(false);
+        });
+
+        it('matches the renamed mountain heightmap page', () => {
+            expect(isPageActive('mountain-heightmap.html', '/mountain-heightmap.html')).toBe(true);
+            expect(isPageActive('mountain-heightmap.html', '/mountain-heightmap')).toBe(true);
+            expect(isPageActive('mountain-heightmap.html', '/')).toBe(false);
         });
 
         it('matches webgpu.html with or without the html extension', () => {
@@ -168,7 +175,7 @@ describe('App Launcher Module', () => {
         it('marks the current page as active', () => {
             const activeItem = launcher.shadowRoot.querySelector('.menu-item.is-active');
             expect(activeItem).toBeTruthy();
-            expect(activeItem.textContent).toContain('Mountain Heightmap');
+            expect(activeItem.textContent).toContain('Terrain Atlas');
             expect(activeItem.getAttribute('aria-current')).toBe('page');
         });
 
