@@ -1,0 +1,185 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "terrain-lab tile",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "schema_version",
+        "tile_id",
+        "park",
+        "tier",
+        "source",
+        "crs",
+        "bbox_m",
+        "size_px",
+        "source_resolution_m",
+        "coarse_fraction",
+        "split",
+        "m_per_px",
+        "elev_min_m",
+        "elev_max_m",
+        "nodata_fraction",
+        "water_fraction",
+        "metrics",
+        "tags"
+    ],
+    "properties": {
+        "schema_version": {
+            "const": 1
+        },
+        "tile_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{4}_T[1-4]_32[67](0[1-9]|[1-5][0-9]|60)_[0-9]{6}_[0-9]{1,8}$"
+        },
+        "park": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{4}$"
+        },
+        "tier": {
+            "enum": [
+                "T1",
+                "T2",
+                "T3",
+                "T4"
+            ]
+        },
+        "source": {
+            "enum": [
+                "3dep",
+                "copernicus_glo30"
+            ]
+        },
+        "crs": {
+            "type": "string",
+            "pattern": "^EPSG:32[67](0[1-9]|[1-5][0-9]|60)$"
+        },
+        "bbox_m": {
+            "type": "array",
+            "items": {
+                "type": "integer"
+            },
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[xmin, ymin, xmax, ymax] in crs metres"
+        },
+        "size_px": {
+            "type": "integer",
+            "minimum": 16,
+            "description": "Square. Masters are 1024"
+        },
+        "source_resolution_m": {
+            "enum": [
+                1,
+                5,
+                10,
+                30
+            ],
+            "description": "Nominal resolution of the coarsest data accepted into the tile"
+        },
+        "coarse_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Share of the tile coarser than the tier allows"
+        },
+        "split": {
+            "enum": [
+                "train",
+                "validation",
+                "test"
+            ]
+        },
+        "m_per_px": {
+            "type": "number",
+            "exclusiveMinimum": 0
+        },
+        "elev_min_m": {
+            "type": "number"
+        },
+        "elev_max_m": {
+            "type": "number"
+        },
+        "nodata_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Before filling. The PNG has no nodata value"
+        },
+        "water_fraction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+        },
+        "metrics": {
+            "type": "object",
+            "description": "Filled by WP3; {} until then"
+        },
+        "tags": {
+            "type": "array",
+            "description": "Filled by WP7; [] until then",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "name",
+                    "source"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "source": {
+                        "enum": [
+                            "computed",
+                            "looked_up",
+                            "grouped"
+                        ]
+                    },
+                    "value": {
+                        "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                        ]
+                    }
+                }
+            }
+        }
+    },
+    "allOf": [
+        {
+            "if": {
+                "properties": {
+                    "source": {
+                        "const": "copernicus_glo30"
+                    }
+                },
+                "required": [
+                    "source"
+                ]
+            },
+            "then": {
+                "properties": {
+                    "source_resolution_m": {
+                        "const": 30
+                    },
+                    "tier": {
+                        "const": "T4"
+                    }
+                }
+            },
+            "else": {
+                "properties": {
+                    "source_resolution_m": {
+                        "enum": [
+                            1,
+                            5,
+                            10
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

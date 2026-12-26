@@ -79,7 +79,7 @@ Masters are **1024 x 1024, 16-bit grayscale PNG**. 512 and 256 versions are made
 | Monument Valley (Navajo Tribal Park, not an NPS unit) | 3DEP about 10 m | 10 and 20 km only | No 1 m at the sampled point |
 | Canyonlands mesas | 3DEP | All tiers where covered | Already in the park list |
 
-Copernicus GLO-30 is public with no key: `https://copernicus-dem-30m.s3.amazonaws.com/` (credit required). Tiles over Roraima (`N05_00_W061_00`), Auyán (`N05_00_W063_00`) and near Cerro Autana (`N03_00_W066_00`) answered HTTP 200 on 2026-12-27; none were downloaded.
+Copernicus GLO-30 is public with no key: `https://copernicus-dem-30m.s3.amazonaws.com/` (credit required). Tiles over Roraima (`N05_00_W061_00`), Auyán (`N05_00_W063_00`) and Cerro Autana (`N04_00_W068_00`) answered HTTP 200 on 2026-12-27; none were downloaded.
 
 **Quality at 20 km:** good enough for the outline, height, size and spacing of tepui and the profile of their slopes. Not good enough for gullies, fissures or rock detail on tops and walls. It is radar data of the surface, so it includes forest canopy, and very steep cliffs may be smeared or filled in. Check this by eye at Gate A.
 

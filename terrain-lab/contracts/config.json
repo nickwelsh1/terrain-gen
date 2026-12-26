@@ -1,0 +1,49 @@
+{
+    "schema_version": 1,
+    "data_root": "C:/WORK/terrain-data",
+    "data_root_env": "TERRAIN_DATA_ROOT",
+    "master_size_px": 1024,
+    "derived_sizes_px": [512, 256],
+    "tiers": {
+        "T1": { "ground_m": 2000, "max_source_m": 1, "per_park": 16 },
+        "T2": { "ground_m": 5000, "max_source_m": 5, "per_park": 10 },
+        "T3": { "ground_m": 10000, "max_source_m": 10, "per_park": 6 },
+        "T4": { "ground_m": 20000, "max_source_m": 10, "per_park": 4 }
+    },
+    "rejection": {
+        "max_nodata_fraction": 0.005,
+        "max_water_fraction": 0.3,
+        "max_coarse_fraction": 0.02,
+        "max_overlap_fraction": 0.1
+    },
+    "sources": {
+        "3dep": {
+            "resolutions_m": [1, 5, 10],
+            "image_server": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+            "index_server": "https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer",
+            "index_layers": { "1": 18, "5": 20, "10": 21 },
+            "credit": "U.S. Geological Survey 3D Elevation Program"
+        },
+        "copernicus_glo30": {
+            "resolutions_m": [30],
+            "bucket": "https://copernicus-dem-30m.s3.amazonaws.com/",
+            "tiers": ["T4"],
+            "measure_size_px": 512,
+            "credit": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+        }
+    },
+    "park_boundaries": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/ArcGIS/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
+    "extra_sites": {
+        "NERI": { "name": "New River Gorge", "source": "3dep", "tiers": ["T1", "T2", "T3", "T4"] },
+        "MOVA": { "name": "Monument Valley Navajo Tribal Park", "source": "3dep", "tiers": ["T3", "T4"] },
+        "TEPR": { "name": "Roraima tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "TEPA": { "name": "Auyan tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "TEPV": { "name": "Venezuelan highlands tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" }
+    },
+    "tepui_tile_target": 30,
+    "split_percent": { "train": 70, "validation": 15, "test": 15 },
+    "landform_groups": [
+        "canyon", "mesa", "badlands", "dune_field", "alpine",
+        "glacial_valley", "volcanic", "rounded_mountains", "plain", "other"
+    ]
+}

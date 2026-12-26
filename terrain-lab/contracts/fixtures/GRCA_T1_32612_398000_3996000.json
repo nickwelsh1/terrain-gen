@@ -1,0 +1,25 @@
+{
+    "schema_version": 1,
+    "tile_id": "GRCA_T1_32612_398000_3996000",
+    "park": "GRCA",
+    "tier": "T1",
+    "source": "3dep",
+    "crs": "EPSG:32612",
+    "bbox_m": [
+        398000,
+        3996000,
+        400000,
+        3998000
+    ],
+    "size_px": 64,
+    "source_resolution_m": 1,
+    "coarse_fraction": 0.0,
+    "split": "test",
+    "m_per_px": 31.25,
+    "elev_min_m": 1000.0,
+    "elev_max_m": 1391.1611652351683,
+    "nodata_fraction": 0.0,
+    "water_fraction": 0.0,
+    "metrics": {},
+    "tags": []
+}

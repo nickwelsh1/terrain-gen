@@ -1,0 +1,4 @@
+jsonschema>=4.23,<5
+numpy>=2,<3
+pillow>=11,<13
+pytest>=8,<10

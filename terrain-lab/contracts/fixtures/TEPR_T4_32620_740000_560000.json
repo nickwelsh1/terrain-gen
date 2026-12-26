@@ -1,0 +1,25 @@
+{
+    "schema_version": 1,
+    "tile_id": "TEPR_T4_32620_740000_560000",
+    "park": "TEPR",
+    "tier": "T4",
+    "source": "copernicus_glo30",
+    "crs": "EPSG:32620",
+    "bbox_m": [
+        740000,
+        560000,
+        760000,
+        580000
+    ],
+    "size_px": 64,
+    "source_resolution_m": 30,
+    "coarse_fraction": 0.0,
+    "split": "test",
+    "m_per_px": 312.5,
+    "elev_min_m": 900.0,
+    "elev_max_m": 1500.0,
+    "nodata_fraction": 0.0,
+    "water_fraction": 0.0,
+    "metrics": {},
+    "tags": []
+}
