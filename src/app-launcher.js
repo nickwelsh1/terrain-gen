@@ -151,31 +151,78 @@ export const APPS = [
     },
 ];
 
-export function isPageActive(appPath, currentPathname = (typeof window !== 'undefined' ? window.location.pathname : '')) {
-    if (appPath.startsWith('http://') || appPath.startsWith('https://')) {
-        return false;
+function isExternalUrl(path) {
+    return path.startsWith('http://') || path.startsWith('https://');
+}
+
+function getLocationParts(currentLocation) {
+    if (typeof currentLocation === 'string') {
+        if (isExternalUrl(currentLocation)) {
+            try {
+                const url = new URL(currentLocation);
+                return { hostname: url.hostname.toLowerCase(), pathname: url.pathname };
+            } catch {
+                return { hostname: '', pathname: '' };
+            }
+        }
+        return { hostname: '', pathname: currentLocation };
     }
-    const cleanPath = currentPathname.replace(/\/$/, '/index.html');
+
+    if (currentLocation && typeof currentLocation === 'object') {
+        const hostname = currentLocation.hostname || (currentLocation.host || '').replace(/:\d+$/, '');
+        return {
+            hostname: hostname.toLowerCase(),
+            pathname: currentLocation.pathname || '',
+        };
+    }
+
+    return { hostname: '', pathname: '' };
+}
+
+function canonicalPathname(pathname) {
+    let path = pathname || '/';
+    if (!path.startsWith('/')) {
+        path = `/${path}`;
+    }
+    path = path.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+    path = path.replace(/\/index\.html$/i, '');
+    path = path.replace(/\.html$/i, '');
+    return path || '/';
+}
+
+export function isPageActive(appPath, currentLocation = (typeof window !== 'undefined' ? window.location : '')) {
+    const { hostname, pathname } = getLocationParts(currentLocation);
+    const currentPath = canonicalPathname(pathname);
+
+    if (isExternalUrl(appPath)) {
+        try {
+            const appUrl = new URL(appPath);
+            if (!hostname || hostname !== appUrl.hostname.toLowerCase()) {
+                return false;
+            }
+            const targetPath = canonicalPathname(appUrl.pathname);
+            return targetPath === '/' || currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
+        } catch {
+            return false;
+        }
+    }
+
     if (appPath === 'index.html') {
-        return (
-            cleanPath.endsWith('/index.html') ||
-            cleanPath === '' ||
-            cleanPath === '/' ||
-            cleanPath.endsWith('terrain-gen/') ||
-            cleanPath.endsWith('terrain-gen/index.html')
-        );
+        return currentPath === '/' || currentPath.endsWith('/terrain-gen');
     }
     if (appPath === 'colours.html') {
         return (
-            cleanPath.endsWith('colours.html') ||
-            cleanPath.endsWith('colors.html') ||
-            cleanPath.endsWith('color.html')
+            currentPath.endsWith('/colours') ||
+            currentPath.endsWith('/colors') ||
+            currentPath.endsWith('/color')
         );
     }
     if (appPath === 'examples/tempterrain.html') {
-        return cleanPath.endsWith('tempterrain.html');
+        return currentPath.endsWith('/examples/tempterrain') || currentPath.endsWith('/tempterrain');
     }
-    return cleanPath.endsWith(appPath);
+
+    const targetPath = canonicalPathname(appPath);
+    return currentPath.endsWith(targetPath) || currentPath.includes(`${targetPath}/`);
 }
 
 export function getAppHref(appPath, currentPathname = (typeof window !== 'undefined' ? window.location.pathname : '')) {
@@ -477,15 +524,16 @@ export class TerrainAppLauncher extends HTMLElement {
         this.menuEl = this.shadowRoot.querySelector('.waffle-menu');
         this.itemsContainer = this.shadowRoot.querySelector('.menu-items');
 
+        const currentLocation = typeof window !== 'undefined' ? window.location : '';
         const currentPathname = typeof window !== 'undefined' ? window.location.pathname : '';
 
         const terrainApps = APPS.filter(a => a.section === 'terrain');
         const projectApps = APPS.filter(a => a.section === 'projects');
 
         const renderItem = (app) => {
-            const active = isPageActive(app.path, currentPathname);
+            const active = isPageActive(app.path, currentLocation);
             const href = getAppHref(app.path, currentPathname);
-            const targetAttr = app.external ? 'target="_blank" rel="noopener noreferrer"' : '';
+            const targetAttr = app.external && !active ? 'target="_blank" rel="noopener noreferrer"' : '';
             const arrow = app.external ? '↗' : '→';
             return `
                 <a class="menu-item ${active ? 'is-active' : ''}" href="${href}" role="menuitem" ${active ? 'aria-current="page"' : ''} ${targetAttr}>

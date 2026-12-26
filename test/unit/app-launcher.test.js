@@ -43,8 +43,9 @@ describe('App Launcher Module', () => {
             expect(isPageActive('index.html', '/webgpu.html')).toBe(false);
         });
 
-        it('matches webgpu.html', () => {
+        it('matches webgpu.html with or without the html extension', () => {
             expect(isPageActive('webgpu.html', '/webgpu.html')).toBe(true);
+            expect(isPageActive('webgpu.html', '/webgpu')).toBe(true);
             expect(isPageActive('webgpu.html', '/index.html')).toBe(false);
         });
 
@@ -61,11 +62,50 @@ describe('App Launcher Module', () => {
             expect(isPageActive('colours.html', '/colours.html')).toBe(true);
             expect(isPageActive('colours.html', '/colors.html')).toBe(true);
             expect(isPageActive('colours.html', '/color.html')).toBe(true);
+            expect(isPageActive('colours.html', '/colours')).toBe(true);
+            expect(isPageActive('colours.html', '/colors')).toBe(true);
+            expect(isPageActive('colours.html', '/color')).toBe(true);
         });
 
         it('matches examples/tempterrain.html', () => {
             expect(isPageActive('examples/tempterrain.html', '/examples/tempterrain.html')).toBe(true);
+            expect(isPageActive('examples/tempterrain.html', '/examples/tempterrain')).toBe(true);
             expect(isPageActive('examples/tempterrain.html', '/index.html')).toBe(false);
+        });
+
+        it('matches genetic-shaders index, directory, and nested routes', () => {
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/index.html')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/settings')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/webgpu.html')).toBe(false);
+        });
+
+        it('does not mark the root app active for nested index pages', () => {
+            expect(isPageActive('index.html', '/genetic-shaders/index.html')).toBe(false);
+        });
+
+        it('matches host-rooted external apps by hostname, including nested routes', () => {
+            expect(isPageActive('https://solargame.pages.dev/', 'https://solargame.pages.dev/')).toBe(true);
+            expect(isPageActive('https://solargame.pages.dev/', 'https://solargame.pages.dev/levels/3')).toBe(true);
+            expect(isPageActive('https://solargame.pages.dev/', 'https://exploregame.pages.dev/')).toBe(false);
+        });
+
+        it('matches shared-host external apps by hostname and path', () => {
+            const pixelartShips = 'https://codepen.io/komakaze/full/eYrYpBq';
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/eYrYpBq')).toBe(true);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/eYrYpBq/')).toBe(true);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/qEZyJOV')).toBe(false);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze')).toBe(false);
+        });
+
+        it('accepts location-like objects for external active matching', () => {
+            expect(
+                isPageActive('https://animate-csd.pages.dev', {
+                    hostname: 'animate-csd.pages.dev',
+                    pathname: '/capture',
+                })
+            ).toBe(true);
         });
     });
 
@@ -106,6 +146,13 @@ describe('App Launcher Module', () => {
         it('renders a link for every app inside the menu', () => {
             const links = launcher.shadowRoot.querySelectorAll('.menu-item');
             expect(links.length).toBe(APPS.length);
+        });
+
+        it('marks the current page as active', () => {
+            const activeItem = launcher.shadowRoot.querySelector('.menu-item.is-active');
+            expect(activeItem).toBeTruthy();
+            expect(activeItem.textContent).toContain('Mountain Heightmap');
+            expect(activeItem.getAttribute('aria-current')).toBe('page');
         });
 
         it('toggles menu visibility on button click', () => {
