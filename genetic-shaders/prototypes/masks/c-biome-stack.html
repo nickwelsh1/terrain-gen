@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mask prototype C — Biome stack</title>
+  <link rel="stylesheet" href="./lib/styles.css" />
+  <style>
+    .layer { border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); margin-bottom: 8px; }
+    .layer.is-active { border-color: var(--accent); }
+    .layer__head { flex-wrap: wrap; display: flex; gap: 6px; align-items: center; padding: 6px 8px; cursor: pointer; }
+    .layer__head strong { flex: 1; }
+    .layer__chip { font-size: 11px; color: #ffd7de; background: #2a1820; border-radius: 10px; padding: 1px 8px; white-space: nowrap; order: 5; flex-basis: 100%; white-space: normal; border-radius: 6px; }
+    .layer__body { padding: 0 8px 8px; display: grid; gap: 8px; }
+    .recipes { display: flex; flex-wrap: wrap; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="stage">
+      <div id="toolbar"></div>
+      <div class="stage__viewport">
+        <div class="stage__square"><canvas id="view"></canvas></div>
+      </div>
+    </section>
+    <aside class="panel" id="panel"></aside>
+  </div>
+  <script type="module" src="./c-biome-stack.js"></script>
+</body>
+</html>
