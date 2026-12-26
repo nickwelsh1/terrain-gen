@@ -16,3 +16,6 @@ docs/runevision-example/
 terrain-lab/.venv/
 __pycache__/
 .pytest_cache/
+
+# terrain-lab generated reports
+terrain-lab/reports/
