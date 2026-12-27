@@ -60,3 +60,24 @@ comparable, because each condition scores differently.
 
 Repeat with `python -m contracts diagnose`. Finished matcher runs are cached in
 `<data root>/diagnosis/runs`.
+
+## Gate B: the score against the owner's eye (2026-12-28)
+
+100 blind pairs, all judged. The owner preferred real terrain over plain noise in 20 of 20 pairs,
+over `genetic-shaders` in 35 of 35 and over the branching prototype in 24 of 25.
+
+| Score | Agrees with the owner | Ranks real above noise |
+|---|---|---|
+| All measure groups equal | 87% | 75% |
+| Groups weighted (`score_weights.json`) | 94% | 90% |
+
+- Weights come from training tiles against fresh plain noise (`python -m search.gate_b weights`),
+  not from the picks. Spectrum, hypsometry, anisotropy and mesas get zero weight.
+- 94% is optimistic: the weighted form was chosen from several candidates using these picks.
+  Treat new picks as the real test.
+- Classifiers trained to spot generated terrain were rejected: trained on noise alone they agreed
+  only 74% of the time, so they do not carry over to generators they have not seen.
+- A search can still game the score. Zero-weight measures are unguarded, so check winners by eye.
+- The owner preferred plain noise to the branching prototype in 3 of 5 pairs.
+- `genetic-shaders` images were given a real tile's height range, which may make them busier than
+  in the app. Their 0 wins are not a fair measure of the app's look.

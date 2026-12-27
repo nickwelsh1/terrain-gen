@@ -1,0 +1,15 @@
+{
+  "anisotropy": 0.0,
+  "curvature_percentiles": 0.262,
+  "drainage": 0.121,
+  "geomorphons": 0.193,
+  "gradient_angle_deg": 0.022,
+  "hypsometric_integral": 0.0,
+  "hypsometric_quantiles": 0.0,
+  "mesas": 0.0,
+  "relief_m": 0.287,
+  "slope_hist": 0.269,
+  "slope_percentiles_deg": 0.251,
+  "spectrum_beta": 0.0,
+  "spectrum_log_power": 0.0
+}

@@ -55,9 +55,13 @@ def group_gaps(found: dict, target: dict, scale: dict) -> dict:
     return by_group({k: abs(v) for k, v in gaps(found, target, scale).items()})
 
 
-def distance(found: dict, target: dict, scale: dict) -> float:
-    values = list(group_gaps(found, target, scale).values())
-    return float(np.mean(values)) if values else float("nan")
+def distance(found: dict, target: dict, scale: dict, weights: dict | None = None) -> float:
+    """Mean of the group gaps. weights (per group) say how much each group counts."""
+    found_gaps = group_gaps(found, target, scale)
+    if not found_gaps:
+        return float("nan")
+    w = [weights.get(name, 0.0) for name in found_gaps] if weights else None
+    return float(np.average(list(found_gaps.values()), weights=w))
 
 
 def reach(targets: dict, samples: dict, scale: dict) -> dict:

@@ -4,8 +4,8 @@
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
 
 **Last updated:** 2026-12-28
-**Now:** Gate B, waiting for the owner to judge the 100 pairs.
-**Next:** compare the picks with the score.
+**Now:** Gate B passed. WP8 not started.
+**Next:** owner reviews the branching valley prototype, then WP8.
 
 `[x]` done, `[ ]` to do.
 
@@ -39,11 +39,11 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 
 ## Check the score
 
-- [ ] Gate B: does the score agree with the owner's eye?
+- [x] Gate B: does the score agree with the owner's eye?
   - [x] Build the comparison page (100 pairs): `python -m search.gate_b serve`, then http://127.0.0.1:8765
-  - [ ] Improve the score: on its own it ranks real above plain noise in only 75% of pairs
-  - [ ] Owner picks the more realistic image in each pair
-  - [ ] Compare the picks with the score; change the score if they disagree
+  - [x] Owner picks the more realistic image in each pair
+  - [x] Compare the picks with the score: agreed on 87%
+  - [x] Weight the score towards what separates real land from noise: agrees on 94%
 
 ## Better terrain
 

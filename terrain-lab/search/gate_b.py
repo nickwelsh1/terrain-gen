@@ -1,5 +1,6 @@
 """Gate B: does the score agree with the owner's eye?
 
+    python -m search.gate_b weights  learn how much each measure group counts in the score
     python -m search.gate_b build    make about 100 image pairs
     python -m search.gate_b serve    show them at http://127.0.0.1:8765
     python -m search.gate_b report   compare the picks with the score
@@ -20,13 +21,15 @@ from contracts.heights import decode, downsample, read_png
 from harness.render import open_harness
 from metrics.fingerprint import fingerprint
 
-from .score import distance, flat_metrics, spread
+from .score import distance, flat_metrics, group_gaps, spread
 
 PORT = 8765
 SIZE = 512
 NEIGHBOURS = 10
 DENDRY = "/terrain-lab/prototypes/dendry/index.html"
 PAGE = Path(__file__).with_name("gate_b.html")
+WEIGHTS = Path(__file__).with_name("score_weights.json")
+NOISE_SAMPLES = 150
 REPORT = Path(__file__).resolve().parents[1] / "reports" / "gate_b.md"
 # (first kind, second kind, number of pairs)
 PLAN = [("real", "noise", 20), ("real", "shaders", 35), ("real", "branching", 25),
@@ -42,10 +45,55 @@ def sidecars():
         yield path, json.loads(path.read_text(encoding="utf-8"))
 
 
-def score(prints: dict, reference: list[dict], scale: dict) -> float:
+def score(prints: dict, reference: list[dict], scale: dict, weights: dict | None = None) -> float:
     """Mean distance to the closest real training tiles. Lower means more like real land."""
-    nearest = sorted(distance(prints, other, scale) for other in reference)[:NEIGHBOURS]
+    nearest = sorted(distance(prints, other, scale, weights) for other in reference)[:NEIGHBOURS]
     return float(np.mean(nearest))
+
+
+def load_weights() -> dict:
+    return json.loads(WEIGHTS.read_text(encoding="utf-8"))
+
+
+def separation(real: np.ndarray, fake: np.ndarray) -> float:
+    """Weight of one group: how reliably its distance is larger for fake than for real.
+
+    0 when no better than chance, 0.5 when every fake is further from real land than every real.
+    """
+    return max(float((fake[:, None] > real[None]).mean()) - 0.5, 0.0)
+
+
+def weights(seed: int = 1000) -> None:
+    """Learn the group weights from real training tiles and fresh plain noise, not from picks."""
+    rng = random.Random(seed)
+    train = [(p, t) for p, t in sidecars() if t["split"] == "train"]
+    reference = [flat_metrics(t["metrics"]) for _, t in train]
+    scale = spread(reference)
+
+    def nearest(prints: dict, skip: int = -1) -> dict:
+        """Mean of the NEIGHBOURS smallest gaps to real tiles, separately per group."""
+        rows = [group_gaps(prints, other, scale)
+                for i, other in enumerate(reference) if i != skip]
+        return {name: float(np.mean(sorted(r[name] for r in rows if name in r)[:NEIGHBOURS]))
+                for name in rows[0]}
+
+    real = [nearest(reference[i], skip=i) for i in range(0, len(reference), 4)]
+    fake = []
+    for i in range(NOISE_SAMPLES):
+        path, tile = rng.choice(train)
+        metres = downsample(decode(read_png(path.with_suffix(".png")),
+                                   tile["elev_min_m"], tile["elev_max_m"]), SIZE)
+        raw = fbm(np.random.default_rng(seed + i))
+        heights = (raw - raw.min()) / float(np.ptp(raw)) * float(np.ptp(metres))
+        m_per_px = tile["m_per_px"] * tile["size_px"] / SIZE
+        fake.append(nearest(flat_metrics(fingerprint(heights, m_per_px))))
+        if (i + 1) % 25 == 0:
+            print(f"{i + 1} noise samples", flush=True)
+    out = {name: round(separation(np.array([r[name] for r in real if name in r]),
+                                  np.array([f[name] for f in fake if name in f])), 3)
+           for name in sorted(real[0])}
+    WEIGHTS.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(out)
 
 
 def pick_real(tiles: list, count: int, rng: random.Random) -> list:
@@ -113,6 +161,7 @@ def build(seed: int = 1) -> None:
     tiles = list(sidecars())
     reference = [flat_metrics(t["metrics"]) for _, t in tiles if t["split"] == "train"]
     scale = spread(reference)
+    group_weights = load_weights()
 
     needed = {kind: sum(n for a, b, n in PLAN for k in (a, b) if k == kind)
               for kind in ("real", "noise", "shaders", "branching")}
@@ -155,8 +204,8 @@ def build(seed: int = 1) -> None:
                     source = kind
                 save_views(name, heights, m_per_px)
                 prints = flat_metrics(fingerprint(heights, m_per_px))
-                key[name] = {"kind": kind, "source": source,
-                             "score": score(prints, reference, scale)}
+                key[name] = {"kind": kind, "source": source, "metrics": prints,
+                             "score": score(prints, reference, scale, group_weights)}
                 sides.append(name)
             rng.shuffle(sides)
             pairs.append(sides)
@@ -201,6 +250,11 @@ def compare(pairs: list, key: dict, picks: dict) -> list[str]:
 def report() -> None:
     pairs, key, picks = (json.loads((folder() / f"{name}.json").read_text(encoding="utf-8"))
                          for name in ("pairs", "key", "picks"))
+    # Score again from the stored measurements, so a changed score can be checked on old picks.
+    reference = [flat_metrics(t["metrics"]) for _, t in sidecars() if t["split"] == "train"]
+    scale, group_weights = spread(reference), load_weights()
+    for entry in key.values():
+        entry["score"] = score(entry["metrics"], reference, scale, group_weights)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(compare(pairs, key, picks)) + "\n", encoding="utf-8")
     print(REPORT.read_text(encoding="utf-8"))
@@ -253,6 +307,7 @@ def serve() -> None:
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
-    if command not in ("build", "serve", "report"):
+    commands = {"weights": weights, "build": build, "serve": serve, "report": report}
+    if command not in commands:
         raise SystemExit(__doc__)
-    {"build": build, "serve": serve, "report": report}[command]()
+    commands[command]()
