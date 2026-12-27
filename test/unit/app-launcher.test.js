@@ -7,7 +7,8 @@ describe('App Launcher Module', () => {
         it('contains all internal and external apps', () => {
             expect(APPS.length).toBeGreaterThanOrEqual(2);
             const appIds = APPS.map(a => a.id);
-            expect(appIds).toContain('index');
+            expect(appIds).toContain('home');
+            expect(appIds).toContain('heightmap');
             expect(appIds).toContain('webgpu');
             expect(appIds).toContain('erodemountains');
             expect(appIds).toContain('dunes');
@@ -19,10 +20,27 @@ describe('App Launcher Module', () => {
             expect(appIds).toContain('exploregame');
             expect(appIds).toContain('sleep-doh');
             expect(appIds).toContain('webrtc-chat');
+            expect(appIds).toContain('tpaint');
+            expect(appIds).toContain('ereader-links');
             expect(appIds).toContain('triangle-ships');
             expect(appIds).toContain('pixelart-ships');
             expect(appIds).toContain('create-splatters');
             expect(appIds).toContain('babylon-test-2');
+        });
+
+        it('includes Tablet Paint and eReader Links as external projects', () => {
+            expect(APPS.find(a => a.id === 'tpaint')).toMatchObject({
+                title: 'Tablet Paint',
+                path: 'https://tpaint.nickwelsh.workers.dev/',
+                section: 'projects',
+                external: true,
+            });
+            expect(APPS.find(a => a.id === 'ereader-links')).toMatchObject({
+                title: 'eReader Links',
+                path: 'https://dungeoncrawl-784.pages.dev/links',
+                section: 'projects',
+                external: true,
+            });
         });
 
         it('has valid titles, paths, and icons for each app', () => {
@@ -43,8 +61,15 @@ describe('App Launcher Module', () => {
             expect(isPageActive('index.html', '/webgpu.html')).toBe(false);
         });
 
-        it('matches webgpu.html', () => {
+        it('matches the renamed mountain heightmap page', () => {
+            expect(isPageActive('mountain-heightmap.html', '/mountain-heightmap.html')).toBe(true);
+            expect(isPageActive('mountain-heightmap.html', '/mountain-heightmap')).toBe(true);
+            expect(isPageActive('mountain-heightmap.html', '/')).toBe(false);
+        });
+
+        it('matches webgpu.html with or without the html extension', () => {
             expect(isPageActive('webgpu.html', '/webgpu.html')).toBe(true);
+            expect(isPageActive('webgpu.html', '/webgpu')).toBe(true);
             expect(isPageActive('webgpu.html', '/index.html')).toBe(false);
         });
 
@@ -61,11 +86,50 @@ describe('App Launcher Module', () => {
             expect(isPageActive('colours.html', '/colours.html')).toBe(true);
             expect(isPageActive('colours.html', '/colors.html')).toBe(true);
             expect(isPageActive('colours.html', '/color.html')).toBe(true);
+            expect(isPageActive('colours.html', '/colours')).toBe(true);
+            expect(isPageActive('colours.html', '/colors')).toBe(true);
+            expect(isPageActive('colours.html', '/color')).toBe(true);
         });
 
         it('matches examples/tempterrain.html', () => {
             expect(isPageActive('examples/tempterrain.html', '/examples/tempterrain.html')).toBe(true);
+            expect(isPageActive('examples/tempterrain.html', '/examples/tempterrain')).toBe(true);
             expect(isPageActive('examples/tempterrain.html', '/index.html')).toBe(false);
+        });
+
+        it('matches genetic-shaders index, directory, and nested routes', () => {
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/index.html')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/genetic-shaders/settings')).toBe(true);
+            expect(isPageActive('genetic-shaders/index.html', '/webgpu.html')).toBe(false);
+        });
+
+        it('does not mark the root app active for nested index pages', () => {
+            expect(isPageActive('index.html', '/genetic-shaders/index.html')).toBe(false);
+        });
+
+        it('matches host-rooted external apps by hostname, including nested routes', () => {
+            expect(isPageActive('https://solargame.pages.dev/', 'https://solargame.pages.dev/')).toBe(true);
+            expect(isPageActive('https://solargame.pages.dev/', 'https://solargame.pages.dev/levels/3')).toBe(true);
+            expect(isPageActive('https://solargame.pages.dev/', 'https://exploregame.pages.dev/')).toBe(false);
+        });
+
+        it('matches shared-host external apps by hostname and path', () => {
+            const pixelartShips = 'https://codepen.io/komakaze/full/eYrYpBq';
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/eYrYpBq')).toBe(true);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/eYrYpBq/')).toBe(true);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze/full/qEZyJOV')).toBe(false);
+            expect(isPageActive(pixelartShips, 'https://codepen.io/komakaze')).toBe(false);
+        });
+
+        it('accepts location-like objects for external active matching', () => {
+            expect(
+                isPageActive('https://animate-csd.pages.dev', {
+                    hostname: 'animate-csd.pages.dev',
+                    pathname: '/capture',
+                })
+            ).toBe(true);
         });
     });
 
@@ -106,6 +170,13 @@ describe('App Launcher Module', () => {
         it('renders a link for every app inside the menu', () => {
             const links = launcher.shadowRoot.querySelectorAll('.menu-item');
             expect(links.length).toBe(APPS.length);
+        });
+
+        it('marks the current page as active', () => {
+            const activeItem = launcher.shadowRoot.querySelector('.menu-item.is-active');
+            expect(activeItem).toBeTruthy();
+            expect(activeItem.textContent).toContain('Terrain Atlas');
+            expect(activeItem.getAttribute('aria-current')).toBe('page');
         });
 
         it('toggles menu visibility on button click', () => {

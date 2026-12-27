@@ -65,6 +65,8 @@ pnpm preview     # serve the production build
   `icons.js` holds the Line Awesome SVGs (info / lock / unlock);
   `main.js` is the orchestrator wiring everything.
 - `window.__iga` is exposed for console debugging (store, renderers, etc.).
+- `prototypes/masks/` — dev-only mask/layer-compositing experiments (not in the
+  production build; see its README). Reuses `src/` read-only.
 
 ## Responsive layout architecture
 

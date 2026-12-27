@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natural Mountain Heightmap</title>
+    <script type="importmap">
+    {
+        "imports": {
+            "fastnoise-lite": "./node_modules/fastnoise-lite/FastNoiseLite.js"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="styles/shared.css">
+    <link rel="stylesheet" href="styles/index.css">
+    <script type="module" src="src/app-launcher.js"></script>
+</head>
+
+<body>
+    <div class="top-bar" id="top-bar">
+        <terrain-app-launcher></terrain-app-launcher>
+        <div id="zoom-control">
+            <label>Zoom</label>
+            <input type="range" id="displayZoom" min="0.5" max="5.0" step="0.1" value="1.0">
+            <span class="val" id="displayZoom-val">1.0</span>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="terrain" width="512" height="512"></canvas>
+    </div>
+
+    <div id="ui-panel">
+        <h1>Mountain Heightmap</h1>
+
+        <!-- General & structure -->
+        <section id="sec-general">
+            <h2>General &amp; Structure</h2>
+            <div class="control-group">
+                <label>Seed <span class="val" id="seed-val">1337</span></label>
+                <input type="range" id="seed" min="1" max="9999" step="1" value="1337">
+            </div>
+            <div class="control-group">
+                <label>Zoom <span class="val" id="zoom-val">1.0</span></label>
+                <input type="range" id="zoom" min="0.3" max="3.0" step="0.1" value="1.0">
+            </div>
+            <div class="control-group">
+                <label>Broad Elevation <span class="val" id="broadWeight-val">1.0</span></label>
+                <input type="range" id="broadWeight" min="0" max="2" step="0.05" value="1.0">
+            </div>
+            <div class="control-group">
+                <label>Cellular Structure <span class="val" id="structureWeight-val">0.6</span></label>
+                <input type="range" id="structureWeight" min="0" max="2" step="0.05" value="0.6">
+            </div>
+            <div class="control-group">
+                <label>Ridge Strength <span class="val" id="ridgeWeight-val">0.8</span></label>
+                <input type="range" id="ridgeWeight" min="0" max="2" step="0.05" value="0.8">
+            </div>
+            <div class="control-group">
+                <label>Ridge Sharpness <span class="val" id="ridgeSharpness-val">2.0</span></label>
+                <input type="range" id="ridgeSharpness" min="0.5" max="4" step="0.1" value="2.0">
+            </div>
+            <div class="control-group">
+                <label>Fine Detail <span class="val" id="detailWeight-val">0.25</span></label>
+                <input type="range" id="detailWeight" min="0" max="1" step="0.05" value="0.25">
+            </div>
+            <div class="control-group">
+                <label>Height Curve <span class="val" id="heightCurve-val">1.3</span></label>
+                <input type="range" id="heightCurve" min="0.5" max="3" step="0.1" value="1.3">
+            </div>
+        </section>
+
+        <!-- Edge falloff -->
+        <section id="sec-edge">
+            <h2><input type="checkbox" id="enableEdgeFalloff" checked> Edge Falloff</h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="edgeStrength-val">1.0</span></label>
+                <input type="range" id="edgeStrength" min="0" max="1" step="0.05" value="1.0">
+            </div>
+            <div class="control-group">
+                <label>Inner Radius <span class="val" id="edgeInnerRadius-val">0.55</span></label>
+                <input type="range" id="edgeInnerRadius" min="0" max="0.95" step="0.05" value="0.55">
+            </div>
+            <div class="control-group">
+                <label>Edge Floor <span class="val" id="edgeFloor-val">0.0</span></label>
+                <input type="range" id="edgeFloor" min="0" max="0.6" step="0.02" value="0.0">
+            </div>
+            <div class="control-group">
+                <label>Shape (rect ↔ island) <span class="val" id="edgeShape-val">0.5</span></label>
+                <input type="range" id="edgeShape" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Irregularity <span class="val" id="edgeIrregularity-val">0.25</span></label>
+                <input type="range" id="edgeIrregularity" min="0" max="1" step="0.05" value="0.25">
+            </div>
+        </section>
+
+        <!-- Asymmetric slopes -->
+        <section id="sec-asym">
+            <h2><input type="checkbox" id="enableAsymmetric" checked> Asymmetric Slopes</h2>
+            <div class="control-group">
+                <label>Elevation Min <span class="val" id="asymElevMin-val">0.45</span></label>
+                <input type="range" id="asymElevMin" min="0" max="1" step="0.02" value="0.45">
+            </div>
+            <div class="control-group">
+                <label>Elevation Max <span class="val" id="asymElevMax-val">0.80</span></label>
+                <input type="range" id="asymElevMax" min="0" max="1" step="0.02" value="0.80">
+            </div>
+            <div class="control-group">
+                <label>Fade Lower <span class="val" id="asymFadeLower-val">0.12</span></label>
+                <input type="range" id="asymFadeLower" min="0" max="0.4" step="0.02" value="0.12">
+            </div>
+            <div class="control-group">
+                <label>Fade Upper <span class="val" id="asymFadeUpper-val">0.12</span></label>
+                <input type="range" id="asymFadeUpper" min="0" max="0.4" step="0.02" value="0.12">
+            </div>
+            <div class="control-group">
+                <label>Strength <span class="val" id="asymStrength-val">0.8</span></label>
+                <input type="range" id="asymStrength" min="0" max="2" step="0.05" value="0.8">
+            </div>
+            <div class="control-group">
+                <label>Direction <span class="val" id="asymDirection-val">45°</span></label>
+                <input type="range" id="asymDirection" min="0" max="360" step="5" value="45">
+            </div>
+            <div class="control-group">
+                <label>Coverage <span class="val" id="asymCoverage-val">0.5</span></label>
+                <input type="range" id="asymCoverage" min="0" max="1" step="0.05" value="0.5">
+            </div>
+        </section>
+
+        <!-- Thermal shaping -->
+        <section id="sec-thermal">
+            <h2><input type="checkbox" id="enableThermal" checked> Thermal Shaping</h2>
+            <div class="control-group">
+                <label>Iterations <span class="val" id="thermalIterations-val">8</span></label>
+                <input type="range" id="thermalIterations" min="0" max="30" step="1" value="8">
+            </div>
+            <div class="control-group">
+                <label>Talus Threshold <span class="val" id="thermalTalus-val">0.006</span></label>
+                <input type="range" id="thermalTalus" min="0.001" max="0.03" step="0.001" value="0.006">
+            </div>
+            <div class="control-group">
+                <label>Strength <span class="val" id="thermalStrength-val">0.5</span></label>
+                <input type="range" id="thermalStrength" min="0" max="1" step="0.05" value="0.5">
+            </div>
+        </section>
+
+        <!-- Rivers -->
+        <section id="sec-rivers">
+            <h2><input type="checkbox" id="enableRivers" checked> Rivers &amp; Drainage</h2>
+            <div class="control-group">
+                <label>Area Threshold <span class="val" id="riverAreaThreshold-val">120</span></label>
+                <input type="range" id="riverAreaThreshold" min="20" max="600" step="10" value="120">
+            </div>
+            <div class="control-group">
+                <label>Source Elevation <span class="val" id="riverSourceElevation-val">0.25</span></label>
+                <input type="range" id="riverSourceElevation" min="0" max="0.8" step="0.02" value="0.25">
+            </div>
+            <div class="control-group">
+                <label>Carve Depth <span class="val" id="riverCarveDepth-val">0.05</span></label>
+                <input type="range" id="riverCarveDepth" min="0" max="0.2" step="0.005" value="0.05">
+            </div>
+            <div class="control-group">
+                <label>Max Width <span class="val" id="riverWidth-val">2.0</span></label>
+                <input type="range" id="riverWidth" min="1" max="6" step="0.5" value="2.0">
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="preserveLakes" checked> Preserve Lakes</label>
+            </div>
+        </section>
+
+        <!-- Rocks -->
+        <section id="sec-rocks">
+            <h2><input type="checkbox" id="enableRocks"> Scattered Rocks</h2>
+            <div class="control-group">
+                <label>Density <span class="val" id="rockDensity-val">0.35</span></label>
+                <input type="range" id="rockDensity" min="0.05" max="1" step="0.05" value="0.35">
+            </div>
+            <div class="control-group">
+                <label>Max Radius <span class="val" id="rockMaxRadius-val">3</span></label>
+                <input type="range" id="rockMaxRadius" min="1" max="8" step="1" value="3">
+            </div>
+        </section>
+
+        <!-- Boulders -->
+        <section id="sec-boulders">
+            <h2><input type="checkbox" id="enableBoulders"> Boulders</h2>
+            <div class="control-group">
+                <label>Density <span class="val" id="boulderDensity-val">0.15</span></label>
+                <input type="range" id="boulderDensity" min="0.02" max="0.5" step="0.01" value="0.15">
+            </div>
+            <div class="control-group">
+                <label>Max Radius <span class="val" id="boulderMaxRadius-val">8</span></label>
+                <input type="range" id="boulderMaxRadius" min="3" max="15" step="1" value="8">
+            </div>
+            <div class="control-group">
+                <label>Slope Threshold <span class="val" id="boulderSlopeMin-val">0.45</span></label>
+                <input type="range" id="boulderSlopeMin" min="0.1" max="0.9" step="0.05" value="0.45">
+            </div>
+        </section>
+
+        <!-- Post-Processing: Ridge Enhancement -->
+        <section id="sec-ridgeEnhance">
+            <h2><input type="checkbox" id="enableRidgeEnhance"> Ridge Enhancement</h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="ridgeEnhanceStrength-val">0.5</span></label>
+                <input type="range" id="ridgeEnhanceStrength" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Frequency <span class="val" id="ridgeEnhanceFrequency-val">0.008</span></label>
+                <input type="range" id="ridgeEnhanceFrequency" min="0.002" max="0.02" step="0.001" value="0.008">
+            </div>
+            <div class="control-group">
+                <label>Elevation Min <span class="val" id="ridgeEnhanceElevMin-val">0.3</span></label>
+                <input type="range" id="ridgeEnhanceElevMin" min="0" max="1" step="0.02" value="0.3">
+            </div>
+        </section>
+
+        <!-- Post-Processing: Ridge Mask -->
+        <section id="sec-ridgeMask">
+            <h2><input type="checkbox" id="enableRidgeMask"> Ridge Mask<span class="dep-dot dep-red"></span><span
+                      class="dep-dot dep-yellow"></span><span class="dep-dot dep-purple"></span></h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="ridgeMaskStrength-val">0.5</span></label>
+                <input type="range" id="ridgeMaskStrength" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Threshold <span class="val" id="ridgeMaskThreshold-val">0.5</span></label>
+                <input type="range" id="ridgeMaskThreshold" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Erosion Resistance <span class="val" id="ridgeMaskErosionResistance-val">0.7</span><span
+                          class="dep-dot dep-red"></span><span class="dep-dot dep-yellow"></span></label>
+                <input type="range" id="ridgeMaskErosionResistance" min="0" max="1" step="0.05" value="0.7">
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="showRidgeMask">
+                    Show Mask Overlay</label>
+            </div>
+        </section>
+
+        <!-- Post-Processing: Slope Channeling -->
+        <section id="sec-slopeChanneling">
+            <h2><input type="checkbox" id="enableSlopeChanneling"> Slope Channeling<span
+                      class="dep-dot dep-red"></span><span class="dep-dot dep-green"></span><span
+                      class="dep-dot dep-blue"></span></h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="slopeChannelStrength-val">0.6</span></label>
+                <input type="range" id="slopeChannelStrength" min="0" max="1" step="0.05" value="0.6">
+            </div>
+            <div class="control-group">
+                <label>Steep Threshold <span class="val" id="slopeChannelSteepThresh-val">0.45</span></label>
+                <input type="range" id="slopeChannelSteepThresh" min="0" max="1" step="0.05" value="0.45">
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="showSlopeChannelMask">
+                    Show Mask Overlay</label>
+            </div>
+            <div class="stats" id="slopeChannel-stats">Affected: 0.0% · Avg Δheight: 0.0</div>
+        </section>
+
+        <!-- Post-Processing: Basin Deposition -->
+        <section id="sec-basinDeposition">
+            <h2><input type="checkbox" id="enableBasinDeposition"> Basin Deposition<span
+                      class="dep-dot dep-green"></span><span class="dep-dot dep-purple"></span></h2>
+            <div class="control-group">
+                <label>Amount <span class="val" id="basinDepositionAmount-val">0.4</span></label>
+                <input type="range" id="basinDepositionAmount" min="0" max="1" step="0.05" value="0.4">
+            </div>
+            <div class="control-group">
+                <label>Slope Max <span class="val" id="basinDepoSlopeMax-val">0.25</span></label>
+                <input type="range" id="basinDepoSlopeMax" min="0" max="1" step="0.05" value="0.25">
+            </div>
+            <div class="control-group">
+                <label>Concave Threshold <span class="val" id="basinDepoConcaveThresh-val">0.2</span></label>
+                <input type="range" id="basinDepoConcaveThresh" min="0" max="1" step="0.05" value="0.2">
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="showBasinDepositionMask">
+                    Show Mask Overlay</label>
+            </div>
+            <div class="stats" id="basinDeposition-stats">Affected: 0.0% · Avg Δheight: 0.0</div>
+        </section>
+
+        <!-- Post-Processing: Flow Blur -->
+        <section id="sec-flowBlur">
+            <h2><input type="checkbox" id="enableFlowBlur"> Flow Blur<span class="dep-dot dep-yellow"></span><span
+                      class="dep-dot dep-blue"></span></h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="flowBlurStrength-val">0.5</span></label>
+                <input type="range" id="flowBlurStrength" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Radius <span class="val" id="flowBlurRadius-val">3</span></label>
+                <input type="range" id="flowBlurRadius" min="1" max="8" step="1" value="3">
+            </div>
+            <div class="control-group">
+                <label>Passes <span class="val" id="flowBlurPasses-val">2</span></label>
+                <input type="range" id="flowBlurPasses" min="1" max="4" step="1" value="2">
+            </div>
+        </section>
+
+        <!-- Post-Processing: Curvature -->
+        <section id="sec-curvature">
+            <h2><input type="checkbox" id="enableCurvature"> Curvature<span class="dep-dot dep-purple"></span></h2>
+            <div class="control-group">
+                <label>Strength <span class="val" id="curvatureStrength-val">0.5</span></label>
+                <input type="range" id="curvatureStrength" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Ridge Boost <span class="val" id="curvatureRidgeBoost-val">0.5</span></label>
+                <input type="range" id="curvatureRidgeBoost" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>Valley Deepen <span class="val" id="curvatureValleyDeepen-val">0.3</span></label>
+                <input type="range" id="curvatureValleyDeepen" min="0" max="1" step="0.05" value="0.3">
+            </div>
+        </section>
+
+        <!-- Output -->
+        <section id="sec-output">
+            <h2>Output</h2>
+            <div class="control-group">
+                <label>Color Mode</label>
+                <div class="color-mode-list" id="colorMode">
+                    <label class="color-mode-item" data-value="grayscale">
+                        <input type="radio" name="colorMode" value="grayscale">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Grayscale (B&amp;W)</span>
+                    </label>
+                    <label class="color-mode-item" data-value="terrainRamp">
+                        <input type="radio" name="colorMode" value="terrainRamp">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Terrain Ramp</span>
+                    </label>
+                    <label class="color-mode-item" data-value="slopeAware">
+                        <input type="radio" name="colorMode" value="slopeAware">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Slope-Aware</span>
+                    </label>
+                    <label class="color-mode-item" data-value="geogenStyle">
+                        <input type="radio" name="colorMode" value="geogenStyle">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Geogen-Style</span>
+                    </label>
+                    <label class="color-mode-item" data-value="dolomitesNatural">
+                        <input type="radio" name="colorMode" value="dolomitesNatural">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Dolomites Natural</span>
+                    </label>
+                    <label class="color-mode-item" data-value="dolomitesExtended">
+                        <input type="radio" name="colorMode" value="dolomitesExtended">
+                        <div class="color-mode-swatch"></div>
+                        <span class="color-mode-label">Dolomites Extended</span>
+                    </label>
+                </div>
+            </div>
+            <div class="control-group">
+                <label class="checkbox-label"><input type="checkbox" id="fixedRange">
+                    Fixed Elevation Range</label>
+            </div>
+            <button id="regen-btn">Regenerate</button>
+            <button id="reset-btn">Reset Defaults</button>
+            <div class="stats">
+                Render: <span id="render-time">0</span> ms
+            </div>
+        </section>
+    </div>
+
+    <script type="module">
+        import { generateTerrain, renderTerrain, DEFAULT_SETTINGS } from './src/fastnoise-terrain.js';
+        import { initSliderFill, updateSliderFill } from './src/slider-fill.js';
+
+        const W = 512;
+        const H = 512;
+        const canvas = document.getElementById('terrain');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        // Working copy of settings
+        const settings = { ...DEFAULT_SETTINGS };
+
+        const STORAGE_KEY = 'terrain-settings';
+
+        // Load saved settings from local storage, skipping any keys not in DEFAULT_SETTINGS
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                for (const key of Object.keys(saved)) {
+                    if (key in DEFAULT_SETTINGS) {
+                        settings[key] = saved[key];
+                    }
+                }
+            } catch (e) {
+                // Ignore malformed storage
+            }
+        }
+
+        // Save current settings to local storage
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+            } catch (e) {
+                // Ignore quota errors
+            }
+        }
+
+        // Apply settings to UI elements
+        function applySettingsToUI() {
+            for (const id of numericSliders) {
+                const el = document.getElementById(id);
+                const valEl = document.getElementById(id + '-val');
+                if (!el) continue;
+                el.value = settings[id];
+                updateSliderFill(el);
+                if (valEl) valEl.textContent = fmt(id, settings[id]);
+            }
+            // Direction slider (radians -> degrees)
+            const dirEl2 = document.getElementById('asymDirection');
+            const dirVal2 = document.getElementById('asymDirection-val');
+            const dirDeg = Math.round(settings.asymDirection * 180 / Math.PI);
+            dirEl2.value = dirDeg;
+            updateSliderFill(dirEl2);
+            dirVal2.textContent = dirDeg + '°';
+            for (const id of checkboxes) {
+                const el = document.getElementById(id);
+                if (!el) continue;
+                el.checked = settings[id];
+            }
+        }
+
+        // Slider ids that map 1:1 to numeric settings keys
+        const numericSliders = [
+            'seed', 'zoom', 'broadWeight', 'structureWeight', 'ridgeWeight',
+            'ridgeSharpness', 'detailWeight', 'heightCurve', 'displayZoom',
+            'edgeStrength', 'edgeInnerRadius', 'edgeFloor', 'edgeShape', 'edgeIrregularity',
+            'asymElevMin', 'asymElevMax', 'asymFadeLower', 'asymFadeUpper', 'asymStrength',
+            'asymCoverage',
+            'thermalIterations', 'thermalTalus', 'thermalStrength',
+            'riverAreaThreshold', 'riverSourceElevation', 'riverCarveDepth', 'riverWidth',
+            'rockDensity', 'rockMaxRadius',
+            'boulderDensity', 'boulderMaxRadius', 'boulderSlopeMin',
+            'ridgeEnhanceStrength', 'ridgeEnhanceFrequency', 'ridgeEnhanceElevMin',
+            'ridgeMaskStrength', 'ridgeMaskThreshold', 'ridgeMaskErosionResistance',
+            'slopeChannelStrength', 'slopeChannelSteepThresh',
+            'basinDepositionAmount', 'basinDepoSlopeMax', 'basinDepoConcaveThresh',
+            'flowBlurStrength', 'flowBlurRadius', 'flowBlurPasses',
+            'curvatureStrength', 'curvatureRidgeBoost', 'curvatureValleyDeepen',
+        ];
+
+        const checkboxes = [
+            'enableEdgeFalloff', 'enableAsymmetric', 'enableThermal', 'enableRivers',
+            'preserveLakes', 'enableRocks', 'enableBoulders', 'fixedRange',
+            'enableRidgeEnhance', 'enableRidgeMask', 'showRidgeMask', 'enableSlopeChanneling',
+            'showSlopeChannelMask', 'enableBasinDeposition', 'showBasinDepositionMask',
+            'enableFlowBlur', 'enableCurvature',
+        ];
+
+        // Overlay checkboxes are mutually exclusive - only one mask can be shown at a time
+        const overlayCheckboxIds = ['showRidgeMask', 'showSlopeChannelMask', 'showBasinDepositionMask'];
+
+        function fmt(id, value) {
+            if (id === 'asymDirection') return value + '°';
+            if (id === 'seed' || id === 'thermalIterations' || id === 'riverAreaThreshold' ||
+                id === 'rockMaxRadius' || id === 'boulderMaxRadius' ||
+                id === 'flowBlurRadius' || id === 'flowBlurPasses') {
+                return String(Math.round(value));
+            }
+            if (id === 'ridgeEnhanceFrequency') return Number(value).toFixed(3);
+            const decimals = value < 1 ? (String(value).includes('.00') ? 3 : 2) : 1;
+            return Number(value).toFixed(decimals);
+        }
+
+        let renderScheduled = false;
+        function scheduleRender() {
+            if (renderScheduled) return;
+            renderScheduled = true;
+            requestAnimationFrame(() => {
+                renderScheduled = false;
+                run();
+            });
+        }
+
+        // Wire numeric sliders
+        for (const id of numericSliders) {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(id + '-val');
+            if (!el) continue;
+            el.addEventListener('input', () => {
+                settings[id] = parseFloat(el.value);
+                if (valEl) valEl.textContent = fmt(id, el.value);
+                saveSettings();
+                if (id === 'displayZoom') {
+                    updateCanvasSize();
+                } else {
+                    scheduleRender();
+                }
+            });
+            el.addEventListener('focus', () => highlightDeps(id));
+            el.addEventListener('blur', () => clearDeps());
+        }
+
+        // Wire color mode list (radio buttons in a scrollable list)
+        const colorModeList = document.getElementById('colorMode');
+        colorModeList.addEventListener('change', (e) => {
+            if (e.target.name === 'colorMode') {
+                settings.colorMode = e.target.value;
+                updateColorModeSelection();
+                saveSettings();
+                scheduleRender();
+            }
+        });
+
+        // Highlight the selected color mode item
+        function updateColorModeSelection() {
+            const items = colorModeList.querySelectorAll('.color-mode-item');
+            for (const item of items) {
+                const isSelected = item.dataset.value === settings.colorMode;
+                item.classList.toggle('selected', isSelected);
+                const radio = item.querySelector('input[type="radio"]');
+                if (radio) radio.checked = isSelected;
+            }
+        }
+
+        // Direction slider (degrees -> radians)
+        const dirEl = document.getElementById('asymDirection');
+        const dirVal = document.getElementById('asymDirection-val');
+        dirEl.addEventListener('input', () => {
+            settings.asymDirection = parseFloat(dirEl.value) * Math.PI / 180;
+            dirVal.textContent = dirEl.value + '°';
+            saveSettings();
+            scheduleRender();
+        });
+
+        // Wire checkboxes
+        for (const id of checkboxes) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            el.addEventListener('change', () => {
+                settings[id] = el.checked;
+                if (el.checked && overlayCheckboxIds.includes(id)) {
+                    for (const otherId of overlayCheckboxIds) {
+                        if (otherId === id) continue;
+                        settings[otherId] = false;
+                        const otherEl = document.getElementById(otherId);
+                        if (otherEl) otherEl.checked = false;
+                    }
+                }
+                saveSettings();
+                updateSectionState();
+                scheduleRender();
+            });
+        }
+
+        // Dim disabled sections for clarity
+        function updateSectionState() {
+            const map = {
+                'sec-edge': 'enableEdgeFalloff',
+                'sec-asym': 'enableAsymmetric',
+                'sec-thermal': 'enableThermal',
+                'sec-rivers': 'enableRivers',
+                'sec-rocks': 'enableRocks',
+                'sec-boulders': 'enableBoulders',
+                'sec-ridgeEnhance': 'enableRidgeEnhance',
+                'sec-ridgeMask': 'enableRidgeMask',
+                'sec-slopeChanneling': 'enableSlopeChanneling',
+                'sec-basinDeposition': 'enableBasinDeposition',
+                'sec-flowBlur': 'enableFlowBlur',
+                'sec-curvature': 'enableCurvature',
+            };
+            for (const [secId, key] of Object.entries(map)) {
+                const sec = document.getElementById(secId);
+                if (sec) sec.classList.toggle('disabled-section', !settings[key]);
+            }
+        }
+
+        document.getElementById('regen-btn').addEventListener('click', () => {
+            // Randomize seed and re-run
+            const newSeed = Math.floor(Math.random() * 9999) + 1;
+            settings.seed = newSeed;
+            const seedEl = document.getElementById('seed');
+            seedEl.value = newSeed;
+            updateSliderFill(seedEl);
+            document.getElementById('seed-val').textContent = newSeed;
+            saveSettings();
+            run();
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            // Reset all tuning settings to DEFAULT_SETTINGS, preserving the current seed
+            const currentSeed = settings.seed;
+            for (const key of Object.keys(DEFAULT_SETTINGS)) {
+                settings[key] = DEFAULT_SETTINGS[key];
+            }
+            settings.seed = currentSeed;
+            applySettingsToUI();
+            if (settings.colorMode) {
+                updateColorModeSelection();
+            }
+            updateSectionState();
+            saveSettings();
+            run();
+        });
+
+        function run() {
+            const start = performance.now();
+            const { heightmap, slopeMap, pipelineCtx } = generateTerrain(W, H, settings);
+            const pixels = renderTerrain(heightmap, slopeMap, W, H, settings, pipelineCtx);
+            const rgba = new Uint8ClampedArray(pixels.buffer);
+            ctx.putImageData(new ImageData(rgba, W, H), 0, 0);
+            updateStatsReadouts(pipelineCtx);
+            const elapsed = performance.now() - start;
+            document.getElementById('render-time').textContent = elapsed.toFixed(1);
+        }
+
+        // Write per-stage diagnostic stats (% pixels affected, avg height delta)
+        function updateStatsReadouts(pipelineCtx) {
+            const stats = pipelineCtx?.stats || {};
+            const sc = stats.slopeChanneling || { pctAffected: 0, avgDelta: 0 };
+            const bd = stats.basinDeposition || { pctAffected: 0, avgDelta: 0 };
+            const scEl = document.getElementById('slopeChannel-stats');
+            const bdEl = document.getElementById('basinDeposition-stats');
+            if (scEl) scEl.textContent = `Affected: ${sc.pctAffected.toFixed(1)}% · Avg Δheight: ${sc.avgDelta.toFixed(1)}`;
+            if (bdEl) bdEl.textContent = `Affected: ${bd.pctAffected.toFixed(1)}% · Avg Δheight: ${bd.avgDelta.toFixed(1)}`;
+        }
+
+        // Update canvas CSS size based on displayZoom setting
+        function updateCanvasSize() {
+            const z = settings.displayZoom || 1.0;
+            canvas.style.width = (W * z) + 'px';
+            canvas.style.height = (H * z) + 'px';
+        }
+
+        // Auto-fit canvas to available space on first load
+        function autoFitZoom() {
+            const container = document.getElementById('canvas-container');
+            // On mobile the panel sits below the render, so no horizontal allowance
+            const isMobile = window.matchMedia('(max-width: 768px)').matches;
+            // Account for the fixed UI panel on the right (~340px total)
+            const panelWidth = isMobile ? 0 : 340;
+            const availW = container.clientWidth - panelWidth - 20;
+            const availH = container.clientHeight - (isMobile ? 72 : 20);
+            const fitW = availW / W;
+            const fitH = availH / H;
+            const fit = Math.min(fitW, fitH);
+            const minZoom = isMobile ? 0.1 : 0.5;
+            const z = Math.max(minZoom, Math.min(5.0, Math.round(fit * 10) / 10));
+            settings.displayZoom = z;
+            const el = document.getElementById('displayZoom');
+            const valEl = document.getElementById('displayZoom-val');
+            if (el) {
+                el.value = z;
+                updateSliderFill(el);
+            }
+            if (valEl) valEl.textContent = z.toFixed(1);
+            updateCanvasSize();
+        }
+
+        // Dependency dot highlighting
+        const depMap = {
+            'ridgeMaskErosionResistance': ['dep-red', 'dep-yellow'],
+            'ridgeMaskStrength': ['dep-red', 'dep-yellow', 'dep-purple'],
+            'ridgeMaskThreshold': ['dep-red', 'dep-yellow', 'dep-purple'],
+            'slopeChannelStrength': ['dep-red', 'dep-green', 'dep-blue'],
+            'slopeChannelSteepThresh': ['dep-red', 'dep-green', 'dep-blue'],
+            'basinDepositionAmount': ['dep-green', 'dep-purple'],
+            'basinDepoSlopeMax': ['dep-green', 'dep-purple'],
+            'basinDepoConcaveThresh': ['dep-green', 'dep-purple'],
+            'flowBlurStrength': ['dep-yellow', 'dep-blue'],
+            'flowBlurRadius': ['dep-yellow', 'dep-blue'],
+            'flowBlurPasses': ['dep-yellow', 'dep-blue'],
+            'curvatureStrength': ['dep-purple'],
+            'curvatureRidgeBoost': ['dep-purple'],
+            'curvatureValleyDeepen': ['dep-purple'],
+        };
+
+        function highlightDeps(id) {
+            const deps = depMap[id];
+            if (!deps) return;
+            for (const cls of deps) {
+                document.querySelectorAll('.' + cls).forEach(el => el.classList.add('lit'));
+            }
+        }
+
+        function clearDeps() {
+            document.querySelectorAll('.dep-dot.lit').forEach(el => el.classList.remove('lit'));
+        }
+
+        loadSettings();
+        applySettingsToUI();
+        updateSectionState();
+        // Auto-fit on first load if no saved zoom, otherwise use saved
+        if (!localStorage.getItem(STORAGE_KEY)) {
+            autoFitZoom();
+        } else {
+            updateCanvasSize();
+        }
+        // Sync color mode list
+        if (settings.colorMode) {
+            updateColorModeSelection();
+        }
+        initSliderFill();
+        run();
+    </script>
+
+</body>
+
+</html>

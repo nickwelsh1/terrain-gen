@@ -5,10 +5,18 @@
 
 export const APPS = [
     {
-        id: 'index',
+        id: 'home',
+        title: 'Terrain Atlas',
+        desc: 'Link index & project hub',
+        path: 'index.html',
+        section: 'terrain',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/><path d="M9 4v14"/><path d="M15 6v14"/></svg>`,
+    },
+    {
+        id: 'heightmap',
         title: 'Mountain Heightmap',
         desc: 'FastNoiseLite 2D elevation pipeline',
-        path: 'index.html',
+        path: 'mountain-heightmap.html',
         section: 'terrain',
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>`,
     },
@@ -114,6 +122,24 @@ export const APPS = [
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
     },
     {
+        id: 'tpaint',
+        title: 'Tablet Paint',
+        desc: 'tpaint.nickwelsh.workers.dev',
+        path: 'https://tpaint.nickwelsh.workers.dev/',
+        section: 'projects',
+        external: true,
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.37 2.63 14 7l3 3 4.37-4.37a2.12 2.12 0 1 0-3-3z"/><path d="M9 8c-2 3-5 4-7 8 3 2 6 2 9 1 2-1 3-4 4-7"/></svg>`,
+    },
+    {
+        id: 'ereader-links',
+        title: 'eReader Links',
+        desc: 'dungeoncrawl-784.pages.dev/links',
+        path: 'https://dungeoncrawl-784.pages.dev/links',
+        section: 'projects',
+        external: true,
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+    },
+    {
         id: 'triangle-ships',
         title: 'Random Triangle Ships',
         desc: 'CodePen generative ships',
@@ -151,31 +177,78 @@ export const APPS = [
     },
 ];
 
-export function isPageActive(appPath, currentPathname = (typeof window !== 'undefined' ? window.location.pathname : '')) {
-    if (appPath.startsWith('http://') || appPath.startsWith('https://')) {
-        return false;
+function isExternalUrl(path) {
+    return path.startsWith('http://') || path.startsWith('https://');
+}
+
+function getLocationParts(currentLocation) {
+    if (typeof currentLocation === 'string') {
+        if (isExternalUrl(currentLocation)) {
+            try {
+                const url = new URL(currentLocation);
+                return { hostname: url.hostname.toLowerCase(), pathname: url.pathname };
+            } catch {
+                return { hostname: '', pathname: '' };
+            }
+        }
+        return { hostname: '', pathname: currentLocation };
     }
-    const cleanPath = currentPathname.replace(/\/$/, '/index.html');
+
+    if (currentLocation && typeof currentLocation === 'object') {
+        const hostname = currentLocation.hostname || (currentLocation.host || '').replace(/:\d+$/, '');
+        return {
+            hostname: hostname.toLowerCase(),
+            pathname: currentLocation.pathname || '',
+        };
+    }
+
+    return { hostname: '', pathname: '' };
+}
+
+function canonicalPathname(pathname) {
+    let path = pathname || '/';
+    if (!path.startsWith('/')) {
+        path = `/${path}`;
+    }
+    path = path.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+    path = path.replace(/\/index\.html$/i, '');
+    path = path.replace(/\.html$/i, '');
+    return path || '/';
+}
+
+export function isPageActive(appPath, currentLocation = (typeof window !== 'undefined' ? window.location : '')) {
+    const { hostname, pathname } = getLocationParts(currentLocation);
+    const currentPath = canonicalPathname(pathname);
+
+    if (isExternalUrl(appPath)) {
+        try {
+            const appUrl = new URL(appPath);
+            if (!hostname || hostname !== appUrl.hostname.toLowerCase()) {
+                return false;
+            }
+            const targetPath = canonicalPathname(appUrl.pathname);
+            return targetPath === '/' || currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
+        } catch {
+            return false;
+        }
+    }
+
     if (appPath === 'index.html') {
-        return (
-            cleanPath.endsWith('/index.html') ||
-            cleanPath === '' ||
-            cleanPath === '/' ||
-            cleanPath.endsWith('terrain-gen/') ||
-            cleanPath.endsWith('terrain-gen/index.html')
-        );
+        return currentPath === '/' || currentPath.endsWith('/terrain-gen');
     }
     if (appPath === 'colours.html') {
         return (
-            cleanPath.endsWith('colours.html') ||
-            cleanPath.endsWith('colors.html') ||
-            cleanPath.endsWith('color.html')
+            currentPath.endsWith('/colours') ||
+            currentPath.endsWith('/colors') ||
+            currentPath.endsWith('/color')
         );
     }
     if (appPath === 'examples/tempterrain.html') {
-        return cleanPath.endsWith('tempterrain.html');
+        return currentPath.endsWith('/examples/tempterrain') || currentPath.endsWith('/tempterrain');
     }
-    return cleanPath.endsWith(appPath);
+
+    const targetPath = canonicalPathname(appPath);
+    return currentPath.endsWith(targetPath) || currentPath.includes(`${targetPath}/`);
 }
 
 export function getAppHref(appPath, currentPathname = (typeof window !== 'undefined' ? window.location.pathname : '')) {
@@ -477,15 +550,16 @@ export class TerrainAppLauncher extends HTMLElement {
         this.menuEl = this.shadowRoot.querySelector('.waffle-menu');
         this.itemsContainer = this.shadowRoot.querySelector('.menu-items');
 
+        const currentLocation = typeof window !== 'undefined' ? window.location : '';
         const currentPathname = typeof window !== 'undefined' ? window.location.pathname : '';
 
         const terrainApps = APPS.filter(a => a.section === 'terrain');
         const projectApps = APPS.filter(a => a.section === 'projects');
 
         const renderItem = (app) => {
-            const active = isPageActive(app.path, currentPathname);
+            const active = isPageActive(app.path, currentLocation);
             const href = getAppHref(app.path, currentPathname);
-            const targetAttr = app.external ? 'target="_blank" rel="noopener noreferrer"' : '';
+            const targetAttr = app.external && !active ? 'target="_blank" rel="noopener noreferrer"' : '';
             const arrow = app.external ? '↗' : '→';
             return `
                 <a class="menu-item ${active ? 'is-active' : ''}" href="${href}" role="menuitem" ${active ? 'aria-current="page"' : ''} ${targetAttr}>

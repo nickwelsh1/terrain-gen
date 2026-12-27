@@ -1,0 +1,10 @@
+jsonschema>=4.23,<5
+numpy>=2,<3
+pillow>=11,<13
+pytest>=8,<10
+imagecodecs>=2024.9
+playwright>=1.49,<2
+pyproj>=3.7,<4
+scipy>=1.14,<2
+shapely>=2.0,<3
+tifffile>=2024.9

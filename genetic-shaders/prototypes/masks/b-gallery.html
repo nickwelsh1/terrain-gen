@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mask prototype B — Mask gallery</title>
+  <link rel="stylesheet" href="./lib/styles.css" />
+  <style>
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; overflow-y: auto; padding: 2px; }
+    .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; display: grid; gap: 6px; }
+    .card:hover { border-color: var(--accent); }
+    .card.is-selected { border-color: var(--mask); box-shadow: 0 0 0 1px var(--mask); }
+    .card__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .card h3 { margin: 0; font-size: 13px; }
+    .card p { margin: 0; color: var(--dim); font-size: 11px; line-height: 1.3; }
+    .group-title { grid-column: 1 / -1; margin: 8px 0 0; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+    .big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .big figcaption { color: var(--dim); font-size: 11px; margin-top: 2px; }
+    .big figure { margin: 0; }
+    .big__wide { grid-column: 1 / -1; }
+    .app { grid-template-columns: minmax(0, 1fr) 460px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="stage">
+      <div class="toolbar" id="toolbar"></div>
+      <div class="gallery" id="gallery"></div>
+    </section>
+    <aside class="panel" id="panel"></aside>
+  </div>
+  <script type="module" src="./b-gallery.js"></script>
+</body>
+</html>

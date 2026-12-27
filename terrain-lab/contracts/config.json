@@ -1,0 +1,85 @@
+{
+    "schema_version": 1,
+    "data_root": "C:/WORK/terrain-data",
+    "data_root_env": "TERRAIN_DATA_ROOT",
+    "master_size_px": 1024,
+    "derived_sizes_px": [512, 256],
+    "tiers": {
+        "T1": { "ground_m": 2000, "max_source_m": 1, "per_park": 16 },
+        "T2": { "ground_m": 5000, "max_source_m": 5, "per_park": 10 },
+        "T3": { "ground_m": 10000, "max_source_m": 10, "per_park": 6 },
+        "T4": { "ground_m": 20000, "max_source_m": 10, "per_park": 4 }
+    },
+    "rejection": {
+        "max_nodata_fraction": 0.005,
+        "max_water_fraction": 0.3,
+        "max_coarse_fraction": 0.02,
+        "max_overlap_fraction": 0.1
+    },
+    "sources": {
+        "3dep": {
+            "resolutions_m": [1, 5, 10],
+            "image_server": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+            "index_server": "https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer",
+            "index_layers": { "1": 18, "5": 20, "10": 21 },
+            "credit": "U.S. Geological Survey 3D Elevation Program"
+        },
+        "copernicus_glo30": {
+            "resolutions_m": [30],
+            "bucket": "https://copernicus-dem-30m.s3.amazonaws.com/",
+            "tiers": ["T4"],
+            "measure_size_px": 512,
+            "credit": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+        }
+    },
+    "park_boundaries": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/ArcGIS/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2",
+    "extra_sites": {
+        "NERI": { "name": "New River Gorge", "source": "3dep", "tiers": ["T1", "T2", "T3", "T4"] },
+        "MOVA": { "name": "Monument Valley Navajo Tribal Park", "source": "3dep", "tiers": ["T3", "T4"] },
+        "TEPR": { "name": "Roraima tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "TEPA": { "name": "Auyan tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "TEPV": { "name": "Venezuelan highlands tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NZFL": { "name": "Fiordland fjords", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "NZAL": { "name": "Southern Alps", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NZMB": { "name": "Marlborough Sounds", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "max_water_fraction": 0.7 },
+        "AUBU": { "name": "Bungle Bungle Range", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUKL": { "name": "King Leopold Ranges", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "AUKO": { "name": "Kosciuszko", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUGR": { "name": "Grampians", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "AUFL": { "name": "Flinders Ranges", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AURC": { "name": "Central Australia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUBM": { "name": "Blue Mountains", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "AUTA": { "name": "Tasmanian mountains", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "ISLD": { "name": "Iceland", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "VNHL": { "name": "Ha Long Bay", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.8 },
+        "CNZJ": { "name": "Zhangjiajie", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "CNGL": { "name": "Guilin karst", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "CLPA": { "name": "Patagonia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "CLAT": { "name": "Atacama", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "ARGN": { "name": "Argentina", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "PERU": { "name": "Peru", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "BOLV": { "name": "Bolivia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "ITDO": { "name": "Dolomites", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NOFJ": { "name": "Norwegian fjords", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation", "max_water_fraction": 0.6 },
+        "NAMB": { "name": "Namib sand sea", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "landform": "dune_field" }
+    },
+    "tepui_tile_target": 30,
+    "split_percent": { "train": 70, "validation": 15, "test": 15 },
+    "park_splits": { "CANY": "test" },
+    "area_splits": {
+        "GRCA": {
+            "crs": "EPSG:32612",
+            "gap_m": 2000,
+            "bands": [
+                { "split": "test", "east_below": 280000 },
+                { "split": "validation", "east_below": 320000 },
+                { "split": "train" }
+            ]
+        }
+    },
+    "landform_groups": [
+        "canyon", "mesa", "badlands", "dune_field", "alpine",
+        "glacial_valley", "volcanic", "rounded_mountains", "plain",
+        "escarpment", "cliffs", "mountains", "foothills", "hills", "other"
+    ]
+}

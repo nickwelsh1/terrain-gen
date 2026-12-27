@@ -8,6 +8,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 main: "index.html",
+                mountainHeightmap: "mountain-heightmap.html",
                 webgpu: "webgpu.html",
                 erodemountains: "erodemountains.html",
                 dunes: "dunes.html",

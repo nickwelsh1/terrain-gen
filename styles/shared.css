@@ -1,5 +1,5 @@
 /* Shared design tokens, base resets, and UI primitives.
-   Loaded by index.html, noisegallery.html, and webgpu pages. */
+   Loaded by index.html, mountain-heightmap.html, noisegallery.html, and webgpu pages. */
 
 :root {
     color-scheme: dark;
@@ -101,7 +101,7 @@ input[type="number"]:focus {
     border-color: var(--accent);
 }
 
-/* Shared range-slider skin (used by index.html and noisegallery.html).
+/* Shared range-slider skin (used by mountain-heightmap.html and noisegallery.html).
    --value (0%–100%) is kept in sync by src/slider-fill.js for WebKit/Blink;
    Firefox uses ::-moz-range-progress instead. */
 
