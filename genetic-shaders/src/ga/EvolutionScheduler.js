@@ -422,7 +422,9 @@ export class EvolutionScheduler {
       const size = this._analysisSize();
       const opts = this._matcherOpts();
       const erosionActive = st.parent?.genes?.erosionMode > 0 && st.parent?.genes?.erosionStrength > 0.001;
-      const batchSize = (erosionActive && size >= ANALYSIS_SIZE_HI)
+      // sampleLuminance always rasterizes at 256x256 (then GPU box-downsamples),
+      // so the erosion batch throttle applies at every scoring resolution.
+      const batchSize = erosionActive
         ? (size >= ANALYSIS_SIZE_ULTRA ? 6 : 10)
         : CELLS_PER_FRAME;
       const end = Math.min(this.sampleIndex + batchSize, this.pool.length);
