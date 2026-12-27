@@ -2,7 +2,9 @@ import { ANALYSIS_SIZE_ULTRA } from './FeatureExtractor.js';
 
 // Loads an image File/Blob, center-crops it to a square (stretching would
 // skew the FFT spectrum) and downsamples to ANALYSIS_SIZE_ULTRA normalized
-// [0,1] luminance, FlippedY to match WebGL readback orientation. The buffer
+// [0,1] luminance. All luminance buffers use top-down row order throughout:
+// ctx.getImageData() is already top-down, and WebGL readback is flipped to
+// top-down in rgbaToLuminance(flipY = true) at sampling time. The buffer
 // is kept at 256x256 max resolution so the matcher can switch 64/128/256 without reload.
 export async function loadImageLuminance(file) {
   const bitmap = await createImageBitmap(file);
@@ -17,16 +19,7 @@ export async function loadImageLuminance(file) {
   ctx.drawImage(bitmap, sx, sy, s, s, 0, 0, ANALYSIS_SIZE_ULTRA, ANALYSIS_SIZE_ULTRA);
 
   const { data } = ctx.getImageData(0, 0, ANALYSIS_SIZE_ULTRA, ANALYSIS_SIZE_ULTRA);
-  const lum = new Float32Array(ANALYSIS_SIZE_ULTRA * ANALYSIS_SIZE_ULTRA);
-  for (let y = 0; y < ANALYSIS_SIZE_ULTRA; y++) {
-    for (let x = 0; x < ANALYSIS_SIZE_ULTRA; x++) {
-      // Flip rows so the target matches GL readback orientation.
-      const src = (ANALYSIS_SIZE_ULTRA - 1 - y) * ANALYSIS_SIZE_ULTRA + x;
-      const i = src * 4;
-      lum[y * ANALYSIS_SIZE_ULTRA + x] =
-        (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-    }
-  }
+  const lum = rgbaToLuminance(data, ANALYSIS_SIZE_ULTRA, false);
 
   // 256px center-cropped thumbnail for UI preview & lossless checkpoint restore.
   const thumb = document.createElement('canvas');
@@ -51,16 +44,7 @@ export async function loadLuminanceFromDataUrl(dataUrl, targetSize = ANALYSIS_SI
   bitmap.close();
 
   const { data } = ctx.getImageData(0, 0, targetSize, targetSize);
-  const lum = new Float32Array(targetSize * targetSize);
-  for (let y = 0; y < targetSize; y++) {
-    for (let x = 0; x < targetSize; x++) {
-      const src = (targetSize - 1 - y) * targetSize + x;
-      const i = src * 4;
-      lum[y * targetSize + x] =
-        (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-    }
-  }
-  return { lum, lumSize: targetSize };
+  return { lum: rgbaToLuminance(data, targetSize, false), lumSize: targetSize };
 }
 
 // Box-filter downsample between square luminance buffers (fromSize >= toSize).
