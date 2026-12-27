@@ -106,6 +106,9 @@ def main(command: str, argv: list[str]) -> int:
     rows, failures = [], {}
     for path, tile, values, (found, failed), label in zip(paths, tiles, summaries, looked, labels):
         names = rules.groups(values, found, latitude(tile))
+        declared = CONFIG["extra_sites"].get(tile["park"], {}).get("landform")
+        if declared:  # set by hand where the lookups are too coarse to tell
+            names = [declared]
         tile["tags"] = (computed.tags(values) + lookup.tags(found)
                         + [{"name": "group", "source": "grouped", "value": n} for n in names]
                         + [{"name": "cluster", "source": "computed", "value": int(label)}])

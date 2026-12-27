@@ -38,7 +38,30 @@
         "MOVA": { "name": "Monument Valley Navajo Tribal Park", "source": "3dep", "tiers": ["T3", "T4"] },
         "TEPR": { "name": "Roraima tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
         "TEPA": { "name": "Auyan tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
-        "TEPV": { "name": "Venezuelan highlands tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" }
+        "TEPV": { "name": "Venezuelan highlands tepui", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NZFL": { "name": "Fiordland fjords", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "NZAL": { "name": "Southern Alps", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NZMB": { "name": "Marlborough Sounds", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "max_water_fraction": 0.7 },
+        "AUBU": { "name": "Bungle Bungle Range", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUKL": { "name": "King Leopold Ranges", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "AUKO": { "name": "Kosciuszko", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUGR": { "name": "Grampians", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "AUFL": { "name": "Flinders Ranges", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AURC": { "name": "Central Australia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "AUBM": { "name": "Blue Mountains", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "AUTA": { "name": "Tasmanian mountains", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "ISLD": { "name": "Iceland", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "VNHL": { "name": "Ha Long Bay", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.8 },
+        "CNZJ": { "name": "Zhangjiajie", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "CNGL": { "name": "Guilin karst", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "CLPA": { "name": "Patagonia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train", "max_water_fraction": 0.6 },
+        "CLAT": { "name": "Atacama", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "ARGN": { "name": "Argentina", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "PERU": { "name": "Peru", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test" },
+        "BOLV": { "name": "Bolivia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
+        "ITDO": { "name": "Dolomites", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
+        "NOFJ": { "name": "Norwegian fjords", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation", "max_water_fraction": 0.6 },
+        "NAMB": { "name": "Namib sand sea", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "landform": "dune_field" }
     },
     "tepui_tile_target": 30,
     "split_percent": { "train": 70, "validation": 15, "test": 15 },
@@ -56,6 +79,7 @@
     },
     "landform_groups": [
         "canyon", "mesa", "badlands", "dune_field", "alpine",
-        "glacial_valley", "volcanic", "rounded_mountains", "plain", "other"
+        "glacial_valley", "volcanic", "rounded_mountains", "plain",
+        "escarpment", "cliffs", "mountains", "foothills", "hills", "other"
     ]
 }

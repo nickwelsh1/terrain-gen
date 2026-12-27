@@ -35,3 +35,12 @@ def test_dunes_need_sand_and_slopes():
     sand = {"rocks": {"groups": {"sand": 1.0}}}
     assert rules.groups({**FLAT, "slope_p95_deg": 20, "slope_median_deg": 6}, sand, 33) == ["dune_field"]
     assert rules.groups(FLAT, sand, 33) == ["plain"]
+
+
+def test_fallback_groups():
+    hill = {**FLAT, "relief_m": 100, "slope_median_deg": 8, "slope_p95_deg": 20}
+    assert rules.groups(hill, {}, 36) == ["hills"]
+    assert rules.groups({**hill, "relief_m": 400}, {}, 36) == ["foothills"]
+    assert rules.groups({**hill, "relief_m": 400, "slope_median_deg": 20}, {}, 36) == ["mountains"]
+    assert rules.groups({**hill, "slope_p95_deg": 60}, {}, 36) == ["cliffs"]
+    assert rules.groups({**hill, "slope_median_deg": 1}, {}, 36) == ["escarpment"]

@@ -18,6 +18,9 @@ No match has a branching valley network.
 | 6 | Targets are area averaged, candidates are not | The true settings score 65 to 77; with equal shrinking, 100 | Certain it is a bug; small measured effect |
 | 7 | 8-bit rounding | No improvement when removed | No sign it matters here |
 
+Cause 4 is **not** a reason to unlock warp: in the owner's experience more warp raises scores
+but looks less realistic. See [../AGENTS.md](../AGENTS.md).
+
 The plan suspected 8-bit measurement. These runs do not support that.
 
 ## Numbers

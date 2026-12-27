@@ -86,7 +86,7 @@ def write_report(state: dict, parks: list[str]) -> None:
         if r.get("missing"):
             note = f"{len(r['missing'])} not downloaded"
         elif r.get("done") and not r.get("squares"):
-            note = "no square fits with fine enough source data"
+            note = "no squares: park too small, or source data too coarse"
         reasons = sorted({reason.split()[0] for v in r.get("rejected", {}).values() for reason in v})
         rejected = f"{len(r.get('rejected', {}))} ({', '.join(reasons)})" if reasons else "0"
         counts = " | ".join(str(tiers.get(t, "-")) for t in CONFIG["tiers"])

@@ -7,7 +7,7 @@ def groups(v: dict, found: dict, lat: float) -> list[str]:
     rocks = found.get("rocks", {})
     rock = rocks.get("groups", {})
     named = found.get("names", {})
-    high = max(500.0, 3200.0 - 90.0 * (abs(lat) - 36.0))  # roughly the treeline
+    high = min(4000.0, max(500.0, 3200.0 - 90.0 * (abs(lat) - 36.0)))  # roughly the treeline
     out = []
     dunes = (rock.get("sand", 0) >= 0.6 and v["relief_m"] < 300  # sand with real slopes,
              and 8 < v["slope_p95_deg"] < 36 and cover.get("forest", 0) < 0.2)  # not sand flats
@@ -32,4 +32,17 @@ def groups(v: dict, found: dict, lat: float) -> list[str]:
         out.append("canyon")
     if v["relief_m"] > 150 and v["slope_p95_deg"] <= 45 and cover.get("forest", 0) >= 0.6:
         out.append("rounded_mountains")
-    return out or ["other"]
+    return out or [fallback(v)]
+
+
+def fallback(v: dict) -> str:
+    """A broad shape group, by measurement only, for tiles no specific rule claims."""
+    if v["slope_median_deg"] < 3:
+        return "escarpment"  # mostly flat, with steep edges (flatter ones are "plain")
+    if v["slope_p95_deg"] > 45:
+        return "cliffs"
+    if v["relief_m"] < 150:
+        return "hills"
+    if v["slope_median_deg"] < 12:
+        return "foothills"
+    return "mountains"

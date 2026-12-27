@@ -4,7 +4,7 @@ import json
 import numpy as np
 from scipy import ndimage
 
-from contracts.config import CONFIG, tile_paths
+from contracts.config import CONFIG, rejection_limit, tile_paths
 from contracts.heights import encode, write_png
 from contracts.validate import validate_tile
 
@@ -35,12 +35,12 @@ def water_fraction(heights: np.ndarray) -> float:
     return float(sizes[sizes >= threshold].sum() / heights.size)
 
 
-def rejection_reasons(nodata: float, water: float) -> list[str]:
+def rejection_reasons(nodata: float, water: float, park: str = "") -> list[str]:
     limits = CONFIG["rejection"]
     reasons = []
     if nodata > limits["max_nodata_fraction"]:
         reasons.append(f"nodata {nodata:.1%}")
-    if water > limits["max_water_fraction"]:
+    if water > rejection_limit("max_water_fraction", park):
         reasons.append(f"water {water:.1%}")
     return reasons
 
@@ -52,7 +52,7 @@ def convert_tile(entry: dict, raw: np.ndarray) -> list[str]:
         return [f"raw array is {raw.shape}, expected {size} x {size}"]
     filled, nodata = fill_nodata(raw.astype(np.float64))
     water = water_fraction(filled)
-    reasons = rejection_reasons(nodata, water)
+    reasons = rejection_reasons(nodata, water, entry["park"])
     png, sidecar = tile_paths(entry["tile_id"])
     if reasons:
         png.unlink(missing_ok=True)

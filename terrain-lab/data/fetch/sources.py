@@ -1,6 +1,7 @@
 """Download one square of raw float heights (row 0 = north) into the cache."""
 import io
 import os
+import urllib.error
 import urllib.parse
 from pathlib import Path
 
@@ -59,7 +60,13 @@ def _degree_tile(lat: int, lon: int) -> tuple[np.ndarray, float, float, float, f
     name = copernicus_name(lat, lon)
     path = data_root() / "cache" / "copernicus" / f"{name}.tif"
     if not path.exists():
-        blob = get_bytes(f"{BUCKET}{name}/{name}.tif", timeout=600)
+        try:
+            blob = get_bytes(f"{BUCKET}{name}/{name}.tif", timeout=600)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            # There is no file for a degree of open ocean: it is all sea level.
+            return np.zeros((2, 2), np.float32), lon, lat + 1, 1.0, 1.0
         _save(path, lambda handle, data: handle.write(data), blob)
     with tifffile.TiffFile(path) as tif:
         page = tif.pages[0]

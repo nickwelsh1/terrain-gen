@@ -40,6 +40,11 @@ def _area_split(rule: dict, bbox: list) -> str | None:
     return None
 
 
+def rejection_limit(key: str, park: str) -> float:
+    """A rejection rule; a site may raise it (fjords and island bays are mostly sea)."""
+    return CONFIG["extra_sites"].get(park, {}).get(key, CONFIG["rejection"][key])
+
+
 def split_for(park: str, bbox: list | None = None) -> str | None:
     """By area (needs bbox) for area_splits parks, otherwise by whole park.
 

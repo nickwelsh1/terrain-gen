@@ -1,7 +1,7 @@
 """Rock type (Macrostrat), land cover (NLCD) and named landforms (GNIS) for one tile.
 
-Only for US tiles. NLCD here is the lower 48 states, so Alaska, Hawaii and the
-islands get no land cover tags.
+Rock type is worldwide (coarser outside the US). Land cover and names are US only,
+and NLCD here is the lower 48 states, so Alaska, Hawaii and the islands get none.
 """
 import io
 import json
@@ -114,14 +114,16 @@ def lookup(tile: dict) -> tuple[dict, list[str]]:
     path = data_root() / "cache" / "tags" / f"{tile['tile_id']}.json"
     found = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     failed = []
-    if tile["source"] == "3dep":
-        for key, ask in (("cover", land_cover), ("rocks", rocks), ("names", names)):
-            if key in found:
-                continue
-            try:
-                found[key] = ask(tile)
-            except Exception as error:  # a later run asks again
-                failed.append(f"{key}: {type(error).__name__}")
+    asks = [("rocks", rocks)]  # worldwide
+    if tile["source"] == "3dep":  # US only
+        asks += [("cover", land_cover), ("names", names)]
+    for key, ask in asks:
+        if key in found:
+            continue
+        try:
+            found[key] = ask(tile)
+        except Exception as error:  # a later run asks again
+            failed.append(f"{key}: {type(error).__name__}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(found), encoding="utf-8")
     return found, failed

@@ -4,7 +4,7 @@ from functools import cache
 
 from jsonschema import Draft202012Validator
 
-from .config import CONFIG, CONTRACTS_DIR, split_for
+from .config import CONFIG, CONTRACTS_DIR, rejection_limit, split_for
 from .tile_id import TileId, parse_tile_id
 
 
@@ -60,7 +60,7 @@ def validate_tile(tile: dict, *, master: bool = True) -> list[str]:
     if tile["elev_max_m"] < tile["elev_min_m"]:
         errors.append("elev_max_m is below elev_min_m")
     for key in ("nodata_fraction", "water_fraction"):
-        if tile[key] > CONFIG["rejection"][f"max_{key}"]:
+        if tile[key] > rejection_limit(f"max_{key}", tile["park"]):
             errors.append(f"{key} is over the rejection limit")
     return errors
 
