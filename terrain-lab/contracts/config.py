@@ -27,9 +27,30 @@ def manifest_path(park: str) -> Path:
     return data_root() / "manifests" / f"{park}.json"
 
 
-def split_for(park: str) -> str:
-    """Split by park: stable across runs, roughly 70/15/15 over many parks."""
-    fixed = CONFIG["extra_sites"].get(park, {}).get("split")
+def _area_split(rule: dict, bbox: list) -> str | None:
+    """The band holding the whole square, or None if it is within the gap of an edge."""
+    xmin, _, xmax, _ = bbox
+    half = rule["gap_m"] / 2
+    west = float("-inf")
+    for band in rule["bands"]:
+        east = band.get("east_below", float("inf"))
+        if xmin >= west + half and xmax <= east - half:
+            return band["split"]
+        west = east
+    return None
+
+
+def split_for(park: str, bbox: list | None = None) -> str | None:
+    """By area (needs bbox) for area_splits parks, otherwise by whole park.
+
+    Returns None for a square too close to a held-back area to use at all.
+    """
+    rule = CONFIG["area_splits"].get(park)
+    if rule:
+        if bbox is None:
+            raise ValueError(f"{park} is split by area, so the square's bbox is needed")
+        return _area_split(rule, bbox)
+    fixed = CONFIG["extra_sites"].get(park, {}).get("split") or CONFIG["park_splits"].get(park)
     if fixed:
         return fixed
     bucket = int(hashlib.sha256(park.encode("ascii")).hexdigest(), 16) % 100

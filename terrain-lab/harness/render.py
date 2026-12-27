@@ -55,7 +55,7 @@ class Harness:
 
 
 @contextlib.contextmanager
-def open_harness():
+def open_harness(page_path: str = PAGE):
     with _server() as base, sync_playwright() as playwright:
         browser = None
         for channel in ("msedge", "chrome"):
@@ -71,7 +71,7 @@ def open_harness():
         problems = []
         page.on("pageerror", lambda e: problems.append(str(e)))
         page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
-        page.goto(base + PAGE)
+        page.goto(base + page_path)
         try:
             page.wait_for_function("window.harness !== undefined", timeout=30000)
         except Exception as error:

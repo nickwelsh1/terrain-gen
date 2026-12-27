@@ -10,7 +10,7 @@ from data.fetch.sources import copernicus_name
 ENTRY = {
     "tile_id": "GRCA_T1_32612_398000_3996000", "park": "GRCA", "tier": "T1", "source": "3dep",
     "crs": "EPSG:32612", "bbox_m": [398000, 3996000, 400000, 3998000], "size_px": 1024,
-    "source_resolution_m": 1, "coarse_fraction": 0.0, "split": "test"}
+    "source_resolution_m": 1, "coarse_fraction": 0.0, "split": "train"}
 
 
 def slope():

@@ -46,7 +46,7 @@ def main() -> None:
             "tile_id": tile_id, "park": park, "tier": tier, "source": source,
             "crs": f"EPSG:{epsg}", "bbox_m": [xmin, ymin, xmin + ground, ymin + ground],
             "size_px": SIZE, "source_resolution_m": resolution,
-            "coarse_fraction": 0.0, "split": split_for(park),
+            "coarse_fraction": 0.0, "split": split_for(park, [xmin, ymin, xmin + ground, ymin + ground]),
         }
         tile = {
             "schema_version": 1, **placement, "m_per_px": ground / SIZE,

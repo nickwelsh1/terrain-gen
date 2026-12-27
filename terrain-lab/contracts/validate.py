@@ -33,11 +33,17 @@ def _placement_errors(tile: dict, master: bool) -> list[str]:
         errors.append(f"size_px must be {CONFIG['master_size_px']}")
     if tile["source"] == "3dep" and tile["source_resolution_m"] > tier["max_source_m"]:
         errors.append(f"source_resolution_m is too coarse for {tile['tier']}")
+    area = CONFIG["area_splits"].get(tile["park"])
+    if area and tile["crs"] != area["crs"]:
+        errors.append(f"crs must be {area['crs']} for {tile['park']}")
     site = CONFIG["extra_sites"].get(tile["park"])
     if site and (tile["source"] != site["source"] or tile["tier"] not in site["tiers"]):
         errors.append(f"{tile['park']} only allows {site['source']} at {site['tiers']}")
-    if tile["split"] != split_for(tile["park"]):
-        errors.append(f"split must be {split_for(tile['park'])} for {tile['park']}")
+    split = split_for(tile["park"], tile["bbox_m"])
+    if split is None:
+        errors.append(f"square is inside the gap between {tile['park']} split areas")
+    elif tile["split"] != split:
+        errors.append(f"split must be {split} for {tile['park']}")
     if tile["coarse_fraction"] > CONFIG["rejection"]["max_coarse_fraction"]:
         errors.append("coarse_fraction is over the rejection limit")
     return errors

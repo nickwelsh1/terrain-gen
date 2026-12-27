@@ -94,7 +94,7 @@ def entry(park, tier, source, epsg, x, y, resolution, coarse) -> dict:
         "tile_id": make_tile_id(park, tier, epsg, x, y), "park": park, "tier": tier,
         "source": source, "crs": f"EPSG:{epsg}", "bbox_m": [x, y, x + size, y + size],
         "size_px": CONFIG["master_size_px"], "source_resolution_m": resolution,
-        "coarse_fraction": round(coarse, 4), "split": split_for(park)}
+        "coarse_fraction": round(coarse, 4), "split": split_for(park, [x, y, x + size, y + size])}
 
 
 def sample(park: str, limits: dict | None) -> dict:
@@ -116,6 +116,8 @@ def sample(park: str, limits: dict | None) -> dict:
             continue
         usable = []  # (x, y, resolution, coarse)
         for x, y in candidates(area, size):
+            if split_for(park, [x, y, x + size, y + size]) is None:
+                continue  # too close to a held-back area
             if source != "3dep":
                 usable.append((x, y, 30, 0.0))
                 continue

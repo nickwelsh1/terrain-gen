@@ -123,3 +123,18 @@ def test_validate_command():
     assert cli.main(["validate", "--fixture", *map(str, TILES + MANIFESTS)]) == 0
     assert cli.main(["validate", str(TILES[0])]) == 1
     assert cli.main(["nonsense"]) == 2
+
+
+def test_area_split_bands_and_gap():
+    def square(x, size=2000):
+        return config.split_for("GRCA", [x, 4000000, x + size, 4000000 + size])
+
+    assert square(240000) == "test"
+    assert square(290000) == "validation"
+    assert square(398000) == "train"
+    assert square(278000) is None  # touches the test/validation edge
+    assert square(320000) is None  # inside the gap
+    assert square(310000, 20000) is None  # a large square straddling two areas
+    assert config.split_for("CANY") == "test"
+    with pytest.raises(ValueError):
+        config.split_for("GRCA")

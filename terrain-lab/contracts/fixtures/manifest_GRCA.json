@@ -17,7 +17,7 @@
             "size_px": 64,
             "source_resolution_m": 1,
             "coarse_fraction": 0.0,
-            "split": "test"
+            "split": "train"
         }
     ]
 }

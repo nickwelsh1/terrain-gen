@@ -14,7 +14,7 @@
     "size_px": 64,
     "source_resolution_m": 1,
     "coarse_fraction": 0.0,
-    "split": "test",
+    "split": "train",
     "m_per_px": 31.25,
     "elev_min_m": 1000.0,
     "elev_max_m": 1391.1611652351683,

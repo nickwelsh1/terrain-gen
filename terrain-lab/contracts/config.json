@@ -42,6 +42,18 @@
     },
     "tepui_tile_target": 30,
     "split_percent": { "train": 70, "validation": 15, "test": 15 },
+    "park_splits": { "CANY": "test" },
+    "area_splits": {
+        "GRCA": {
+            "crs": "EPSG:32612",
+            "gap_m": 2000,
+            "bands": [
+                { "split": "test", "east_below": 280000 },
+                { "split": "validation", "east_below": 320000 },
+                { "split": "train" }
+            ]
+        }
+    },
     "landform_groups": [
         "canyon", "mesa", "badlands", "dune_field", "alpine",
         "glacial_valley", "volcanic", "rounded_mountains", "plain", "other"
