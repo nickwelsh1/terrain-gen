@@ -99,7 +99,7 @@ SUMMITS = {
         (-67.88, -22.83),     # Licancabur
     ],
     "ARGN": [
-        (-67.9, -29.85),     # Talampaya
+        (-67.83, -29.79),     # Talampaya canyon
         (-70.01, -32.65),     # Aconcagua
     ],
     "PERU": [

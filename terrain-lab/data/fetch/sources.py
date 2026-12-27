@@ -13,6 +13,8 @@ from scipy import ndimage
 from contracts.config import CONFIG, data_root
 from data.net import get_bytes, get_json
 
+from .finer import fetch_linz, fetch_nsw
+
 SERVER = CONFIG["sources"]["3dep"]["image_server"]
 BUCKET = CONFIG["sources"]["copernicus_glo30"]["bucket"]
 NODATA = -9999.0
@@ -99,6 +101,7 @@ def fetch_raw(entry: dict) -> Path:
     """Cached: a second run downloads nothing."""
     path = cache_path(entry["tile_id"])
     if not path.exists():
-        fetch = fetch_3dep if entry["source"] == "3dep" else fetch_copernicus
+        fetch = {"3dep": fetch_3dep, "copernicus_glo30": fetch_copernicus,
+                 "linz_1m": fetch_linz, "nsw_5m": fetch_nsw}[entry["source"]]
         _save(path, np.save, fetch(entry))
     return path

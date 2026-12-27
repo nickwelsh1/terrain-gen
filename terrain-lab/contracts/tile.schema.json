@@ -46,7 +46,7 @@
         "source": {
             "enum": [
                 "3dep",
-                "copernicus_glo30"
+                "copernicus_glo30", "linz_1m", "nsw_5m"
             ]
         },
         "crs": {

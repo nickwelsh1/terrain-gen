@@ -59,3 +59,5 @@ that exit with code 3. To implement one, add the module named in
   Fixtures are 64 px, so pass `master=False` (CLI: `--fixture`).
 
 Changing a contract affects every later package: bump `schema_version` for incompatible changes.
+
+Progress: `PROGRESS.md`. Branching-valley prototype: `prototypes/dendry/` (`python -m prototypes.dendry.render`).

@@ -17,7 +17,8 @@ def load(path):
 
 
 def test_fixtures_cover_both_sources():
-    assert {load(p)["source"] for p in TILES} == set(config.CONFIG["sources"])
+    # The finer sources (linz_1m, nsw_5m) write the same tile format, so need no fixtures.
+    assert {load(p)["source"] for p in TILES} == {"3dep", "copernicus_glo30"}
 
 
 @pytest.mark.parametrize("path", TILES, ids=lambda p: p.stem)

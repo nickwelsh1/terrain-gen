@@ -17,6 +17,7 @@ from contracts.tile_id import make_tile_id
 from contracts.validate import validate_manifest
 from data.net import get_bytes, get_json
 
+from .finer import sample_finer
 from .placement import candidates, coarse_fraction, stratified, utm_epsg
 from .sites import BOXES, SUMMITS
 
@@ -116,6 +117,8 @@ def centred(points, size_m: int) -> list[tuple[int, int]]:
 
 def sample(park: str, limits: dict | None) -> dict:
     site = CONFIG["extra_sites"].get(park, {})
+    if "parent" in site:
+        return sample_finer(park)
     source = site.get("source", "3dep")
     area, epsg = park_area(park)
     view = overview(area, epsg) if source == "3dep" else None
