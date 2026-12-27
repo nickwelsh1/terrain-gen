@@ -173,6 +173,7 @@ gl.useProgram(program);
 const view = document.getElementById("view").getContext("2d");
 const $ = (id) => document.getElementById(id);
 const pixels = new Uint8Array(size * size * 4);
+let lastHeights;
 
 function render(o) {
   const started = performance.now();
@@ -197,6 +198,7 @@ function render(o) {
     low = Math.min(low, value);
     high = Math.max(high, value);
   }
+  lastHeights = h;
   const image = view.createImageData(size, size);
   const relief = 70 / (high - low || 1);   // height range as if 170 px tall
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -220,7 +222,17 @@ function read() {
 function update() { $("time").textContent = `GPU render ${render(read()).toFixed(0)} ms at ${size} px`; }
 for (const id of ["style", "levels", "cells", "bend", "seed", "shade"]) $(id).addEventListener("change", update);
 update();
-window.harness = { render: (o) => ({ ms: render(o), png: document.getElementById("view").toDataURL() }) };
+window.harness = {
+  render: (o) => ({ ms: render(o), png: document.getElementById("view").toDataURL() }),
+  // Raw heights (arbitrary units, row 0 = top) as base64 float32, for the Python tools.
+  heights: (o) => {
+    render(o);
+    const bytes = new Uint8Array(lastHeights.buffer);
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(text);
+  },
+};
 </script>
 </body>
 </html>
