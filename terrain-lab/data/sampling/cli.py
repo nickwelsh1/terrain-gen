@@ -18,7 +18,7 @@ from contracts.validate import validate_manifest
 from data.net import get_bytes, get_json
 
 from .placement import candidates, coarse_fraction, stratified, utm_epsg
-from .sites import BOXES
+from .sites import BOXES, SUMMITS
 
 THREEDEP = CONFIG["sources"]["3dep"]
 
@@ -30,7 +30,9 @@ def to_utm(geometry, epsg: int):
 
 def park_area(park: str):
     """(UTM polygon, epsg) for an NPS unit or a hand-drawn site."""
-    if park in BOXES:
+    if park in SUMMITS:
+        geographic = shapely.MultiPoint(SUMMITS[park])
+    elif park in BOXES:
         geographic = shapely.box(*BOXES[park])
     else:
         reply = get_json(CONFIG["park_boundaries"] + "/query", {
@@ -64,8 +66,17 @@ def coverage(area, epsg: int, resolution: int):
 
 def overview(area, epsg: int):
     """Coarse elevation of the whole park, used only to rank squares by relief."""
+    for pixels in (2000, 1000):
+        try:
+            return _overview(area, epsg, pixels)
+        except Exception as error:
+            print(f"overview at {pixels} px failed: {error}")
+    return _overview(area, epsg, 500)
+
+
+def _overview(area, epsg: int, pixels: int):
     xmin, ymin, xmax, ymax = area.bounds
-    step = max(xmax - xmin, ymax - ymin) / 2000
+    step = max(xmax - xmin, ymax - ymin) / pixels
     step = max(step, 100.0)
     width, height = int(np.ceil((xmax - xmin) / step)), int(np.ceil((ymax - ymin) / step))
     xmax, ymin = xmin + width * step, ymax - height * step
@@ -97,6 +108,12 @@ def entry(park, tier, source, epsg, x, y, resolution, coarse) -> dict:
         "coarse_fraction": round(coarse, 4), "split": split_for(park, [x, y, x + size, y + size])}
 
 
+def centred(points, size_m: int) -> list[tuple[int, int]]:
+    """Lower-left corners of squares centred on UTM points, snapped to 1 km."""
+    return [(round((p.x - size_m / 2) / 1000) * 1000, round((p.y - size_m / 2) / 1000) * 1000)
+            for p in points.geoms]
+
+
 def sample(park: str, limits: dict | None) -> dict:
     site = CONFIG["extra_sites"].get(park, {})
     source = site.get("source", "3dep")
@@ -115,7 +132,7 @@ def sample(park: str, limits: dict | None) -> dict:
         if not wanted:
             continue
         usable = []  # (x, y, resolution, coarse)
-        for x, y in candidates(area, size):
+        for x, y in centred(area, size) if park in SUMMITS else candidates(area, size):
             if split_for(park, [x, y, x + size, y + size]) is None:
                 continue  # too close to a held-back area
             if source != "3dep":
@@ -128,6 +145,8 @@ def sample(park: str, limits: dict | None) -> dict:
                 if missing <= CONFIG["rejection"]["max_coarse_fraction"]:
                     usable.append((x, y, r, missing))
                     break
+        if park in SUMMITS:
+            wanted = len(usable)  # every listed summit
         picked = stratified(usable, [relief(view, u[0], u[1], size) for u in usable], wanted)
         tiles += [entry(park, tier, source, epsg, *u) for u in picked]
         print(f"{park} {tier}: {len(picked)} of {len(usable)} usable squares")
