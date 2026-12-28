@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mask prototype D — Layer editor</title>
+  <link rel="stylesheet" href="./lib/styles.css" />
+  <style>
+    .layer { border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); margin-bottom: 8px; }
+    .layer.is-active { border-color: var(--accent); }
+    .layer__head { flex-wrap: wrap; display: flex; gap: 6px; align-items: center; padding: 6px 8px; cursor: pointer; }
+    .layer__head strong { flex: 1; }
+    .layer__chip { font-size: 11px; color: #ffd7de; background: #2a1820; padding: 1px 8px; flex-basis: 100%; border-radius: 6px; order: 5; }
+    .layer__body { padding: 0 8px 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .row input[type=text] { width: 100%; min-width: 0; background: #0f1420; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit; }
+    .recipe-group { margin-bottom: 8px; }
+    .recipe-group h3 { font-size: 11px; color: var(--dim); margin: 0 0 4px; font-weight: 600; }
+    .recipes { display: flex; flex-wrap: wrap; gap: 6px; }
+    .status { min-height: 1.4em; margin: 6px 0 0; font-size: 12px; }
+    .status.is-warn { color: #ffcf7a; }
+    .status.is-err { color: #ff8a9a; }
+    .status.is-ok { color: #8fe3a3; }
+    .stage__square { cursor: crosshair; }
+    .stage__square.is-3d { cursor: grab; }
+    .pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000, 0 0 6px #000; pointer-events: none; display: none; }
+    .pin::after { content: ""; position: absolute; inset: 6px; background: #fff; border-radius: 50%; }
+    .pin.is-pinned { border-color: #ffd23f; }
+    .pin.is-pinned::after { background: #ffd23f; }
+    .probe { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-height: 34vh; overflow: auto; }
+    .probe h3 { margin: 0 0 6px; font-size: 12px; }
+    .probe__empty { color: var(--dim); margin: 0; }
+    .probe__cols { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 1.6fr); gap: 14px; }
+    .probe table { width: 100%; border-collapse: collapse; }
+    .probe td { padding: 2px 4px; vertical-align: middle; }
+    .probe tr.is-active td { background: #1a2640; }
+    .probe tr.is-hit td:first-child { font-weight: 600; }
+    .bar { position: relative; height: 8px; background: #0f1420; border-radius: 4px; min-width: 70px; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; background: var(--mask); }
+    .bar.is-ok i { background: #4cc38a; }
+    .tick { display: inline-block; width: 1.2em; text-align: center; }
+    .tick.ok { color: #4cc38a; }
+    .tick.no { color: #ff6b81; }
+    .verdict { margin: 0 0 6px; padding: 5px 8px; border-left: 3px solid var(--accent); background: #101a2c; line-height: 1.35; }
+    .cond { display: grid; grid-template-columns: 1.4em 1fr 70px; gap: 6px; align-items: center; padding: 2px 0; }
+    .cond small { color: var(--dim); display: block; }
+    .toolbar .btn-plain { padding: 4px 10px; }
+    textarea.json { width: 100%; height: 110px; background: #0f1420; color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: 11px/1.3 ui-monospace, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="stage">
+      <div id="toolbar" class="toolbar"></div>
+      <div class="stage__viewport">
+        <div class="stage__square" id="square"><canvas id="view"></canvas><div class="pin" id="pin"></div></div>
+      </div>
+      <div class="probe" id="probe"></div>
+    </section>
+    <aside class="panel" id="panel"></aside>
+  </div>
+  <script type="module" src="./d-editor.js"></script>
+</body>
+</html>
