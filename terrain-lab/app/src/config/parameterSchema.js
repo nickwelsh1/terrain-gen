@@ -126,6 +126,14 @@ export const SCHEMA = [
     hint: 'Sets how large the fault blocks are.',
   },
   {
+    key: 'mesas', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Mesas', optional: true,
+    hint: 'Turns the land into flat-topped tablelands with cliffs, cut back by branching canyons.',
+  },
+  {
+    key: 'mesaSize', group: 'landform', type: 'float', min: 0.3, max: 3, step: 0.05, def: 1, label: 'Tableland Amount',
+    hint: 'Sets how much of the land stays flat on top, with narrower canyons the higher it goes.',
+  },
+  {
     key: 'lopsided', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Lopsided Ridges', optional: true,
     hint: 'Makes ridges with one long gentle side and one short steep side.',
   },

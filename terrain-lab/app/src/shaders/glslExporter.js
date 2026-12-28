@@ -57,6 +57,8 @@ const float uTerraces = ${f(g.terraces)};
 const float uTerraceSteps = ${f(g.terraceSteps)};
 const float uFaults = ${f(g.faults)};
 const float uFaultSize = ${f(g.faultSize)};
+const float uMesas = ${f(g.mesas)};
+const float uMesaSize = ${f(g.mesaSize)};
 const float uLopsided = ${f(g.lopsided)};
 const float uDunes = ${f(g.dunes)};
 const float uDuneSpacing = ${f(g.duneSpacing)};
@@ -109,7 +111,7 @@ vec2 erodedHeightAndRidge(vec2 p) {
   float inBasin = 1.0 - smoothstep(rimThresh - 0.06, rimThresh + 0.14, rawH);
   float onRimWall = smoothstep(0.18, 0.75, slopeMag);
   float plateauMask = mix(1.0, clamp(max(inBasin, onRimWall * 0.85), 0.15, 1.0), PLATEAU_RIM);
-  float effStrength = EROSION_STRENGTH * plateauMask;
+  float effStrength = EROSION_STRENGTH * plateauMask * mix(1.0, smoothstep(0.15, 0.9, slopeMag), uMesas);
   if (EROSION_MODE == 1) {
     float fadeTarget = clamp((h - 0.5) * 2.6 - PLATEAU_RIM * inBasin * 0.85, -1.0, 1.0);
     er = erosionFilterRunevision(

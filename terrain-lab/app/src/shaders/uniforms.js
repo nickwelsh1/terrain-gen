@@ -29,6 +29,8 @@ export function createUniforms() {
     uTerraceSteps: { value: 10 },
     uFaults: { value: 0 },
     uFaultSize: { value: 1 },
+    uMesas: { value: 0 },
+    uMesaSize: { value: 1 },
     uLopsided: { value: 0 },
     uDunes: { value: 0 },
     uDuneSpacing: { value: 0.4 },
@@ -79,6 +81,8 @@ export function syncUniforms(uniforms, genotype) {
   uniforms.uTerraceSteps.value = g.terraceSteps;
   uniforms.uFaults.value = g.faults;
   uniforms.uFaultSize.value = g.faultSize;
+  uniforms.uMesas.value = g.mesas;
+  uniforms.uMesaSize.value = g.mesaSize;
   uniforms.uLopsided.value = g.lopsided;
   uniforms.uDunes.value = g.dunes;
   uniforms.uDuneSpacing.value = g.duneSpacing;

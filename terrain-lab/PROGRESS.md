@@ -5,8 +5,8 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-28
-**Now:** WP9 shapes are built and tested; four of five do not look right yet. Owner is marking up River Valleys.
-**Next:** rework mesas, fault blocks, lopsided ridges and dunes; turn the owner's marks into a fix list.
+**Now:** WP9 shapes are reworked and ready for the owner to mark. Owner is marking up River Valleys.
+**Next:** turn the owner's marks into a fix list.
 
 `[x]` done, `[ ]` to do.
 
@@ -59,9 +59,9 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 - [ ] WP9 New shader operations
   - [x] Build the four shapes and tune them on real tiles (`search/REPORT.md`)
   - [x] Terraces and rock layers in canyons
-  - [ ] Mesas: flat tops with cliffs
-  - [ ] Fault and block structure
-  - [ ] Lopsided slopes and dunes
+  - [x] Mesas: flat tops with cliffs
+  - [x] Fault and block structure
+  - [x] Lopsided slopes and dunes
 - [ ] WP10 Automated search
   - [ ] Stronger drainage measures first
   - [ ] Search for each landform group; keep warp locked (`AGENTS.md`)
@@ -73,6 +73,7 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 - [x] Draw on generated terrain: `python -m search.markup serve`, then http://127.0.0.1:8766
 - [ ] Owner marks the River Valleys pairs
+- [ ] Owner marks the WP9 pairs (`python -m search.markup serve wp9`)
 - [ ] Turn the marks into a fix list
 
 ## Owner's observations (not yet in the plan)

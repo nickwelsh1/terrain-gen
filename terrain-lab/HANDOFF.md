@@ -13,16 +13,13 @@ Plan: `../docs/terrain-dataset-plan.md`. Delete this file once WP9 is done.
 ## Where things stand
 - WP8 done except the owner's review: `app/` has the River Network shape ("River Valleys" preset).
 - Owner's choice: the hybrid valley method. Keep `prototypes/dendry/` (better canyon style).
-- Mark-up page built: `python -m search.markup build|serve|report [rivers|wp9]`, port 8766.
-  The owner is marking the `rivers` set. Marks are in `C:/WORK/terrain-data/markup/rivers/marks.json`;
-  never rebuild over them. Do not `build wp9` until the WP9 presets are final.
-- WP9 built and tested, not done: only Canyon Lands looks right (`search/REPORT.md`, WP9).
+- Mark-up page: `python -m search.markup build|serve|report [rivers|wp9]`, port 8766.
+  Both sets are built. Marks are in `C:/WORK/terrain-data/markup/<set>/marks.json`; never rebuild
+  over them.
+- WP9 shapes reworked (`search/REPORT.md`, end). Waiting for the owner to mark them.
 
 ## Left to do for WP9
-1. Rework mesas, fault blocks, lopsided ridges and dunes in
-   `app/src/shaders/chunks/landforms.glsl.js`. Judge by eye against real tiles
-   (`C:/WORK/terrain-data/wp9_compare.py`); a better score alone was misleading.
-2. Then `python -m search.markup build wp9` for the owner to mark.
+1. Read the owner's marks on `wp9` and fix what they point out.
 
 ## After WP9
 WP10 automated search (stronger drainage measures first), WP11 bring results into the app.

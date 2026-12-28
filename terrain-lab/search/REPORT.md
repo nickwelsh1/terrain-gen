@@ -147,3 +147,21 @@ with the shape off and on, then scored on 6 other tiles. Lower is more like real
 - The GLSL export compiles for the four presets it supports, as GLSL ES 3.00 (Shadertoy). It does not
   compile as ES 1.00, which has no `tanh`. Canyon Lands cannot be exported (River Network).
 - Dunes have only 6 reference tiles.
+
+### WP9 shapes reworked (2026-12-28)
+
+The four failing shapes were rewritten and set by eye against 4 real tiles each. No search was run.
+Scores are on the same held-out tiles as the table above (lower is better).
+
+| Preset | How it works now | Score | Weighted | By eye | Still wrong |
+|---|---|---|---|---|---|
+| Mesa Country | New `mesas` gene on the River Network: cut flat above a rim, cliff, talus | 1.05 | 1.45 | Flat tops, cliffs, branching canyons | Rims look beaded; walls smoother than real |
+| Fault Blocks | Straight faults in two sets, on the River Network | 0.72 | 0.66 | Gullied scarps | Scarps too straight, evenly spaced |
+| Lopsided Ridges | Parallel ridges that rise and die out, over weak noise | 0.91 | 0.75 | Reads as ridges | Too parallel and regular |
+| Dune Sea | Scattered crescent dunes, with bare patches | 1.29 | 0.96 | Close to the first real tile | All one kind of dune |
+
+- Mesa Country scores worse than the failing version (0.86 / 1.06) although it looks far closer.
+  The score misses flat tops and cliffs; strengthen it before WP10 searches this group.
+- Lopsided Ridges also scores worse than the tuned failing version (0.74 / 0.47).
+- Mesa Country and Fault Blocks now use the River Network, so neither can be exported to GLSL.
+- The export of the other shapes compiles. Tests: 54 passed, 9 skipped.

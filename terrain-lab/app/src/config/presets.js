@@ -17,19 +17,19 @@ export const PRESETS = {
     erosionMode: 1, erosionScale: 0.128, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.15,
   }),
   'Mesa Country': preset({
-    noiseType: 1, frequency: 2.6, octaves: 5, persistence: 0.45, plateauRim: 0.95, terraces: 0.7, terraceSteps: 7,
-    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.06,
+    noiseType: 6, frequency: 4.5, octaves: 4, persistence: 0.4, warpIntensity: 0.03, mesas: 1.0, mesaSize: 1.3, terraces: 0.25, terraceSteps: 8,
+    erosionMode: 1, erosionScale: 0.13, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.13,
   }),
   'Fault Blocks': preset({
-    noiseType: 1, frequency: 3.0, octaves: 5, persistence: 0.45, faults: 0.8, faultSize: 0.9,
-    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.1,
+    noiseType: 6, frequency: 3.0, octaves: 5, persistence: 0.45, warpIntensity: 0.03, faults: 1.0, faultSize: 1.3,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.13,
   }),
   'Lopsided Ridges': preset({
-    noiseType: 1, frequency: 3.0, octaves: 4, persistence: 0.4, lopsided: 0.8, windAngle: 30,
-    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.08,
+    noiseType: 1, frequency: 3.0, octaves: 4, persistence: 0.35, lopsided: 1.0, windAngle: 30,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.04,
   }),
   'Dune Sea': preset({
-    noiseType: 1, frequency: 4.0, octaves: 3, persistence: 0.35, dunes: 1.0, duneSpacing: 0.4, windAngle: 20,
+    noiseType: 1, frequency: 4.0, octaves: 3, persistence: 0.35, dunes: 1.0, duneSpacing: 0.33, windAngle: 20,
   }),
   'Soft Foothills': preset({
     noiseType: 1, frequency: 3.2, octaves: 5, persistence: 0.48, lacunarity: 2.0,

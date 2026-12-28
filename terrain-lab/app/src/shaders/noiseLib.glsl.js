@@ -37,6 +37,8 @@ uniform float uTerraces;
 uniform float uTerraceSteps;
 uniform float uFaults;
 uniform float uFaultSize;
+uniform float uMesas;
+uniform float uMesaSize;
 uniform float uLopsided;
 uniform float uDunes;
 uniform float uDuneSpacing;
@@ -127,7 +129,7 @@ vec2 erodedHeightAndRidge(vec2 p) {
   float inBasin = 1.0 - smoothstep(rimThresh - 0.06, rimThresh + 0.14, rawH);
   float onRimWall = smoothstep(0.18, 0.75, slopeMag);
   float plateauMask = mix(1.0, clamp(max(inBasin, onRimWall * 0.85), 0.15, 1.0), uPlateauRim);
-  float effStrength = uErosionStrength * plateauMask;
+  float effStrength = uErosionStrength * plateauMask * mix(1.0, smoothstep(0.15, 0.9, slopeMag), uMesas);
 
   if (uErosionMode == 1) {
     // Shift fadeTarget negative inside incised canyon basins so gullies carve
