@@ -4,8 +4,8 @@
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
 
 **Last updated:** 2026-12-28
-**Now:** three valley methods built and compared (`prototypes/valleys/`).
-**Next:** owner picks Phacelle or the hybrid, then WP8.
+**Now:** owner chose the hybrid valley method. WP8 not started.
+**Next:** WP8, starting with a copy of `genetic-shaders` in `app/`.
 
 `[x]` done, `[ ]` to do.
 
@@ -52,7 +52,7 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
   - [ ] Choose how to make branching valleys
     - [x] Prototype without water simulation (`prototypes/dendry/`)
     - [x] Compare with Runevision Phacelle, and a hybrid of the two, for looks and speed
-    - [ ] Owner picks Phacelle or the hybrid
+    - [x] Owner picks: the hybrid. Keep `prototypes/dendry/` too, its canyon style is better
     - [ ] Compare with multi-pass erosion (not yet built)
   - [ ] Thermal erosion (scree at a natural angle)
 - [ ] WP9 New shader operations
@@ -64,3 +64,12 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
   - [ ] Search for each landform group; keep warp locked (`AGENTS.md`)
 - [ ] WP11 Bring the results into the app
   - [ ] New presets, 16-bit target loading and scoring, shader export, report
+
+## Owner's observations (not yet in the plan)
+
+- The hybrid lost the canyon-style erosion of `prototypes/dendry/`.
+- Rivers must not end at a point: they fill with sediment, or cut through and flow on, mostly to the sea.
+- Rivers wind and change course; valleys are too straight. Likely needs its own generator.
+- River deltas likely need their own generator.
+- Idea: show a real target beside a generated attempt, and let the owner draw on the attempt to mark
+  strengths and faults (ridges too sharp, missing cliffs or rock lines, valleys too straight).
