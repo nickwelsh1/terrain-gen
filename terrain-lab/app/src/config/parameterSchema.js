@@ -6,6 +6,7 @@ export const GENE_GROUPS = {
   core: 'Core Noise',
   warp: 'Domain Warping',
   erosion: 'Erosion Filter',
+  landform: 'Landform Shapes',
   curvature: 'Laplacian & Curvature',
   tone: 'Tone & Remapping',
   display: 'Display',
@@ -41,7 +42,7 @@ export const SCHEMA = [
   },
 
   {
-    key: 'scree', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Loose Rock Slide',
+    key: 'scree', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Loose Rock Slide', optional: true,
     hint: 'River Network only: lets loose rock slide off steep ground until slopes settle, more at higher values.',
   },
 
@@ -105,6 +106,40 @@ export const SCHEMA = [
   {
     key: 'erosionNormalization', group: 'erosion', type: 'float', min: 0.0, max: 0.85, step: 0.01, def: 0.50, label: 'Gully Normalization',
     hint: 'Evens out gully depth so faint and strong areas look more alike.',
+  },
+
+  // --- Landform shapes (shaders/chunks/landforms.glsl.js) ---
+  {
+    key: 'terraces', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Rock Layers', optional: true,
+    hint: 'Cuts level rock layers into the land, with hard ones standing out as cliffs.',
+  },
+  {
+    key: 'terraceSteps', group: 'landform', type: 'float', min: 3, max: 30, step: 0.5, def: 10, label: 'Layer Count',
+    hint: 'Sets how many rock layers there are from the bottom to the top.',
+  },
+  {
+    key: 'faults', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Fault Blocks', optional: true,
+    hint: 'Breaks the land into blocks that are lifted and tilted along straight fault lines.',
+  },
+  {
+    key: 'faultSize', group: 'landform', type: 'float', min: 0.3, max: 3, step: 0.05, def: 1, label: 'Block Size',
+    hint: 'Sets how large the fault blocks are.',
+  },
+  {
+    key: 'lopsided', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Lopsided Ridges', optional: true,
+    hint: 'Makes ridges with one long gentle side and one short steep side.',
+  },
+  {
+    key: 'dunes', group: 'landform', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Dunes', optional: true,
+    hint: 'Covers the land in wind-blown sand dunes.',
+  },
+  {
+    key: 'duneSpacing', group: 'landform', type: 'float', min: 0.1, max: 1.5, step: 0.01, def: 0.4, label: 'Dune Spacing',
+    hint: 'Sets the distance from one dune crest to the next.',
+  },
+  {
+    key: 'windAngle', group: 'landform', type: 'float', min: 0, max: 360, step: 1, def: 30, label: 'Wind / Dip Direction',
+    hint: 'Turns which way the dunes and lopsided ridges face.',
   },
 
   // --- Laplacian curvature & shaping ---

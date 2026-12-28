@@ -86,6 +86,8 @@ export function mutateGenotype(genotype, {
     const gMult = groupMult?.[def.group] ?? 1.0;
     const effRate = Math.min(1.0, mutationRate * (groupMult ? (0.65 + 0.35 * gMult) : 1.0));
     if (rng() > effRate) continue;
+    // Optional shapes stay off unless a mutation now and then switches one on.
+    if (def.optional && genes[def.key] <= 0 && rng() > 0.08) continue;
 
     const range = def.max - def.min;
     const sigma = Math.max(0.01, intensity) * distanceScale * gMult;

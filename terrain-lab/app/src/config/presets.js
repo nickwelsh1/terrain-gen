@@ -12,6 +12,25 @@ export const PRESETS = {
     erosionLacunarity: 2.0, erosionDetail: 0.8, erosionGullyWeight: 0.36, erosionRounding: 0.1,
     erosionCellScale: 0.7, erosionNormalization: 0.5,
   }),
+  'Canyon Lands': preset({
+    noiseType: 6, frequency: 3.0, octaves: 4, persistence: 0.4, plateauRim: 0.8, terraces: 0.6, terraceSteps: 12,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.07,
+  }),
+  'Mesa Country': preset({
+    noiseType: 1, frequency: 2.6, octaves: 5, persistence: 0.45, plateauRim: 0.95, terraces: 0.7, terraceSteps: 7,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.06,
+  }),
+  'Fault Blocks': preset({
+    noiseType: 1, frequency: 3.0, octaves: 5, persistence: 0.45, faults: 0.8, faultSize: 0.9,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.1,
+  }),
+  'Lopsided Ridges': preset({
+    noiseType: 1, frequency: 3.0, octaves: 4, persistence: 0.4, lopsided: 0.8, windAngle: 30,
+    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.08,
+  }),
+  'Dune Sea': preset({
+    noiseType: 1, frequency: 4.0, octaves: 3, persistence: 0.35, dunes: 1.0, duneSpacing: 0.4, windAngle: 20,
+  }),
   'Soft Foothills': preset({
     noiseType: 1, frequency: 3.2, octaves: 5, persistence: 0.48, lacunarity: 2.0,
     warpIntensity: 0.03, warpFrequency: 0.7, ridgeSharpness: 1.0,

@@ -25,6 +25,14 @@ export function createUniforms() {
     uErosionCellScale: { value: 0.7 },
     uErosionNormalization: { value: 0.5 },
     uPlateauRim: { value: 0.0 },
+    uTerraces: { value: 0 },
+    uTerraceSteps: { value: 10 },
+    uFaults: { value: 0 },
+    uFaultSize: { value: 1 },
+    uLopsided: { value: 0 },
+    uDunes: { value: 0 },
+    uDuneSpacing: { value: 0.4 },
+    uWindAngle: { value: 30 },
     uLaplacianWeight: { value: 0.0 },
     uLaplacianStep: { value: 0.008 },
     uRidgeSharpness: { value: 1.0 },
@@ -67,6 +75,14 @@ export function syncUniforms(uniforms, genotype) {
   uniforms.uErosionCellScale.value = g.erosionCellScale;
   uniforms.uErosionNormalization.value = g.erosionNormalization;
   uniforms.uPlateauRim.value = g.plateauRim ?? 0.0;
+  uniforms.uTerraces.value = g.terraces;
+  uniforms.uTerraceSteps.value = g.terraceSteps;
+  uniforms.uFaults.value = g.faults;
+  uniforms.uFaultSize.value = g.faultSize;
+  uniforms.uLopsided.value = g.lopsided;
+  uniforms.uDunes.value = g.dunes;
+  uniforms.uDuneSpacing.value = g.duneSpacing;
+  uniforms.uWindAngle.value = g.windAngle;
   uniforms.uLaplacianWeight.value = g.laplacianWeight;
   uniforms.uLaplacianStep.value = g.laplacianStep;
   uniforms.uRidgeSharpness.value = g.ridgeSharpness;

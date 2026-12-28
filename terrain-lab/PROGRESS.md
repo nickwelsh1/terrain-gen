@@ -5,8 +5,8 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-28
-**Now:** WP8 built: `app/` has a River Network base shape (the hybrid). Waiting for the owner's eye.
-**Next:** owner tries the River Valleys preset (`pnpm -C terrain-lab/app dev`), then WP9.
+**Now:** WP9 shapes are in `app/`, being tuned. Owner is marking up River Valleys. See [HANDOFF.md](HANDOFF.md).
+**Next:** finish WP9 testing; turn the owner's marks into a fix list.
 
 `[x]` done, `[ ]` to do.
 
@@ -66,6 +66,12 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 - [ ] WP11 Bring the results into the app
   - [ ] GLSL export of River Network (not possible yet: the river tree is built outside the shader)
   - [ ] New presets, 16-bit target loading and scoring, shader export, report
+
+## Mark-up page
+
+- [x] Draw on generated terrain: `python -m search.markup serve`, then http://127.0.0.1:8766
+- [ ] Owner marks the River Valleys pairs
+- [ ] Turn the marks into a fix list
 
 ## Owner's observations (not yet in the plan)
 

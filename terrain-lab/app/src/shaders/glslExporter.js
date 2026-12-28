@@ -6,6 +6,7 @@ import { FBM } from './chunks/fbm.glsl.js';
 import { DOMAIN_WARP } from './chunks/domainWarp.glsl.js';
 import { EROSION } from './chunks/erosion.glsl.js';
 import { LAPLACIAN } from './chunks/laplacian.glsl.js';
+import { LANDFORMS } from './chunks/landforms.glsl.js';
 import { seedToVec2 } from './uniforms.js';
 
 // Generates a self-contained, Shadertoy-compatible GLSL fragment shader
@@ -51,6 +52,15 @@ const float PEAK_ROUNDING         = ${f(g.peakRounding ?? 0.0)};
 const float CONTRAST              = ${f(g.contrast)};
 const float BIAS                  = ${f(g.bias)};
 const float INVERT                = ${f(g.invert)};
+const vec2  uSeed                 = SEED;
+const float uTerraces = ${f(g.terraces)};
+const float uTerraceSteps = ${f(g.terraceSteps)};
+const float uFaults = ${f(g.faults)};
+const float uFaultSize = ${f(g.faultSize)};
+const float uLopsided = ${f(g.lopsided)};
+const float uDunes = ${f(g.dunes)};
+const float uDuneSpacing = ${f(g.duneSpacing)};
+const float uWindAngle = ${f(g.windAngle)};
 `;
 
   const heightFn = /* glsl */ `
@@ -74,17 +84,21 @@ float applyPlateauRim(float h, float rimAmount) {
   }
 }
 
+float shapedAt(vec2 p) {
+  return landforms(applyPlateauRim(baseHeightAt(p), PLATEAU_RIM), p);
+}
+
 vec2 erodedHeightAndRidge(vec2 p) {
   float rawH = baseHeightAt(p);
-  float h = applyPlateauRim(rawH, PLATEAU_RIM);
+  float h = landforms(applyPlateauRim(rawH, PLATEAU_RIM), p);
   if (EROSION_MODE == 0 || EROSION_STRENGTH <= 0.0001) {
-    return vec2(h, 0.0);
+    return vec2(rockLayers(h), 0.0);
   }
   float eps = 0.024;
-  float hxp = applyPlateauRim(baseHeightAt(p + vec2(eps, 0.0)), PLATEAU_RIM);
-  float hxm = applyPlateauRim(baseHeightAt(p - vec2(eps, 0.0)), PLATEAU_RIM);
-  float hyp = applyPlateauRim(baseHeightAt(p + vec2(0.0, eps)), PLATEAU_RIM);
-  float hym = applyPlateauRim(baseHeightAt(p - vec2(0.0, eps)), PLATEAU_RIM);
+  float hxp = shapedAt(p + vec2(eps, 0.0));
+  float hxm = shapedAt(p - vec2(eps, 0.0));
+  float hyp = shapedAt(p + vec2(0.0, eps));
+  float hym = shapedAt(p - vec2(0.0, eps));
   float gx = (hxp - hxm) / (2.0 * eps);
   float gy = (hyp - hym) / (2.0 * eps);
   vec3 baseHS = vec3(h, gx * 0.75, gy * 0.75);
@@ -116,11 +130,11 @@ vec2 erodedHeightAndRidge(vec2 p) {
     );
     h = clamp(h + er.x * 2.4, 0.0, 1.0);
   }
-  return vec2(h, er.w * plateauMask);
+  return vec2(rockLayers(h), er.w * plateauMask);
 }
 
 float heightAt(vec2 p) {
-  return applyPlateauRim(baseHeightAt(p), PLATEAU_RIM);
+  return shapedAt(p);
 }
 `;
 
@@ -164,6 +178,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     DOMAIN_WARP.trim(),
     EROSION.trim(),
     consts.trim(),
+    LANDFORMS.trim(),
     heightFn.trim(),
     LAPLACIAN.trim(),
     main.trim(),

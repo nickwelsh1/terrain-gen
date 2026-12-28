@@ -6,6 +6,7 @@ import { FBM } from './chunks/fbm.glsl.js';
 import { DOMAIN_WARP } from './chunks/domainWarp.glsl.js';
 import { EROSION } from './chunks/erosion.glsl.js';
 import { LAPLACIAN } from './chunks/laplacian.glsl.js';
+import { LANDFORMS } from './chunks/landforms.glsl.js';
 
 // Uniform declarations shared by the 2D fragment shader and the 3D vertex shader.
 export const UNIFORM_DECLS = /* glsl */ `
@@ -32,6 +33,14 @@ uniform float uErosionRounding;
 uniform float uErosionCellScale;
 uniform float uErosionNormalization;
 uniform float uPlateauRim;
+uniform float uTerraces;
+uniform float uTerraceSteps;
+uniform float uFaults;
+uniform float uFaultSize;
+uniform float uLopsided;
+uniform float uDunes;
+uniform float uDuneSpacing;
+uniform float uWindAngle;
 uniform float uLaplacianWeight;
 uniform float uLaplacianStep;
 uniform float uRidgeSharpness;
@@ -53,6 +62,7 @@ export const NOISE_LIB =
   FBM +
   DOMAIN_WARP +
   EROSION +
+  LANDFORMS +
   /* glsl */ `
 float baseHeightAt(vec2 p) {
   vec2 wp = domainWarp(p, uSeed, uWarpIntensity, uWarpFrequency, uWarpOctaves, uPersistence);
@@ -84,21 +94,25 @@ float applyPlateauRim(float h, float rimAmount) {
   }
 }
 
+float shapedAt(vec2 p) {
+  return landforms(applyPlateauRim(baseHeightAt(p), uPlateauRim), p);
+}
+
 // Evaluates the base heightfield and applies the selected single-pass erosion filter.
 // Returns vec2(erodedHeight, ridgeMap) where ridgeMap is in [-1, 1] (+ridges, -gullies).
 vec2 erodedHeightAndRidge(vec2 p) {
   float rawH = baseHeightAt(p);
-  float h = applyPlateauRim(rawH, uPlateauRim);
+  float h = landforms(applyPlateauRim(rawH, uPlateauRim), p);
   if (uErosionMode == 0 || uErosionStrength <= 0.0001) {
-    return vec2(h, 0.0);
+    return vec2(rockLayers(h), 0.0);
   }
 
   // Smooth central-difference gradient of the shaped base heightfield.
   float eps = 0.024;
-  float hxp = applyPlateauRim(baseHeightAt(p + vec2(eps, 0.0)), uPlateauRim);
-  float hxm = applyPlateauRim(baseHeightAt(p - vec2(eps, 0.0)), uPlateauRim);
-  float hyp = applyPlateauRim(baseHeightAt(p + vec2(0.0, eps)), uPlateauRim);
-  float hym = applyPlateauRim(baseHeightAt(p - vec2(0.0, eps)), uPlateauRim);
+  float hxp = shapedAt(p + vec2(eps, 0.0));
+  float hxm = shapedAt(p - vec2(eps, 0.0));
+  float hyp = shapedAt(p + vec2(0.0, eps));
+  float hym = shapedAt(p - vec2(0.0, eps));
   float gx = (hxp - hxm) / (2.0 * eps);
   float gy = (hyp - hym) / (2.0 * eps);
   vec3 baseHS = vec3(h, gx * 0.75, gy * 0.75);
@@ -159,13 +173,13 @@ vec2 erodedHeightAndRidge(vec2 p) {
     h = clamp(h + er.x * 2.4, 0.0, 1.0);
   }
 
-  return vec2(h, er.w * plateauMask);
+  return vec2(rockLayers(h), er.w * plateauMask);
 }
 
 // heightAt(p) is used by the 5-tap Laplacian stencil; evaluates baseHeightAt(p)
 // with plateau rim shaping so Laplacian curvature doesn't re-run erosion 5x/pixel.
 float heightAt(vec2 p) {
-  return applyPlateauRim(baseHeightAt(p), uPlateauRim);
+  return shapedAt(p);
 }
 ` +
   LAPLACIAN;
