@@ -84,3 +84,17 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 - River deltas likely need their own generator.
 - Idea: show a real target beside a generated attempt, and let the owner draw on the attempt to mark
   strengths and faults (ridges too sharp, missing cliffs or rock lines, valleys too straight).
+
+### From the River Valleys against alpine pairs (2026-12-29)
+
+- Direction: the generated terrain is a base layer. Detail generators are blended on top through masks
+  (height, slope, ridge lines, direction, rock type); `app/prototypes/masks` has a start.
+- Alpine tiles are shaped by ice and have wide valley floors, so they are a poor match for River Valleys.
+  The generated picture also has no true scale, so valley widths cannot be compared exactly.
+- Generated slopes are smooth and gentle: no boulders, mounds or rugged ridge tops.
+- Ridge tops and valley lines look pinched. `erosionRounding` 0.1, 0.5 and 1.0 look nearly the same, so
+  it is not the cause.
+- Wanted: mostly directional ridges with striations (folding, rifting); uneven ridges with one dip side
+  and one scarp side; rock-type patterns (smooth slabs, grid fractures, blocky stepped cliffs, talus
+  aprons with sizes sorted downslope).
+- The mark-up page now takes marks on the real picture (yellow) and has a height-colour view.

@@ -91,7 +91,8 @@ def summary(pairs: list, marks: dict) -> list[str]:
     for key, entry in sorted(marks.items(), key=lambda item: int(item[0])):
         preset = pairs[int(key)]["preset"]
         for stroke in entry.get("strokes", []):
-            counts[(preset, "good" if stroke["good"] else "bad", stroke["label"])] += 1
+            verdict = "wanted" if stroke.get("real") else "good" if stroke["good"] else "bad"
+            counts[(preset, verdict, stroke["label"])] += 1
         if entry.get("note", "").strip():
             notes.append(f"- Pair {int(key) + 1} ({preset}): {entry['note'].strip()}")
     lines = ["# Marks", "", "| Preset | Verdict | Label | Marks |", "|---|---|---|---|"]
@@ -108,14 +109,18 @@ def report(name: str = "rivers") -> None:
     for key, entry in marks.items():
         if not entry.get("strokes"):
             continue
-        image = Image.open(folder(name) / "img" / f"{int(key)}_made_s.png").convert("RGB")
-        draw = ImageDraw.Draw(image)
-        for stroke in entry["strokes"]:
-            points = [(x * SIZE, y * SIZE) for x, y in stroke["points"]]
-            colour = (60, 220, 90) if stroke["good"] else (255, 70, 60)
-            draw.line(points, fill=colour, width=4, joint="curve")
-            draw.text((points[0][0] + 4, points[0][1] + 4), stroke["label"], fill=colour)
-        image.save(out / f"pair_{int(key) + 1}.png")
+        for kind, real in (("made", False), ("real", True)):
+            strokes = [s for s in entry["strokes"] if bool(s.get("real")) == real]
+            if not strokes:
+                continue
+            image = Image.open(folder(name) / "img" / f"{int(key)}_{kind}_s.png").convert("RGB")
+            draw = ImageDraw.Draw(image)
+            for stroke in strokes:
+                points = [(x * SIZE, y * SIZE) for x, y in stroke["points"]]
+                colour = (255, 210, 60) if real else (60, 220, 90) if stroke["good"] else (255, 70, 60)
+                draw.line(points, fill=colour, width=4, joint="curve")
+                draw.text((points[0][0] + 4, points[0][1] + 4), stroke["label"], fill=colour)
+            image.save(out / f"pair_{int(key) + 1}{'_real' if real else ''}.png")
     text = "\n".join(summary(pairs, marks)) + "\n"
     (out / "marks.md").write_text(text, encoding="utf-8")
     print(text)
@@ -164,9 +169,14 @@ def handler(name: str):
     return Handler
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # Windows would otherwise let a second set share the port, and either one might answer.
+    allow_reuse_address = False
+
+
 def serve(name: str = "rivers") -> None:
     print(f"open http://127.0.0.1:{PORT}  (set '{name}', Ctrl+C to stop)", flush=True)
-    http.server.ThreadingHTTPServer(("127.0.0.1", PORT), handler(name)).serve_forever()
+    Server(("127.0.0.1", PORT), handler(name)).serve_forever()
 
 
 if __name__ == "__main__":

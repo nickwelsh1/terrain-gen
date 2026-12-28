@@ -15,21 +15,27 @@
   figure div { position: relative; aspect-ratio: 1; }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { touch-action: none; cursor: crosshair; }
+  .direction { max-width: 1546px; margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #ffd23c; background: #1c1c1c; }
+  figcaption { min-height: 34px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   textarea { width: 100%; max-width: 1546px; font: inherit; background: #1c1c1c; color: #eee; margin-top: 8px; }
 </style>
 </head>
 <body>
+<p class="direction"><b>DIRECTION:</b> treat the generated picture as a base layer. On it, mark problems with the big shapes
+(ridges, valleys, slopes). On the real picture, mark in yellow the details you like that are missing: these
+become the list for extra detail layers. The two pictures may not be at the same scale, so do not judge valley widths exactly.</p>
 <div class="bar">
   <button id="back">Back</button> <span id="where"></span> <button id="next">Next</button>
   <button id="good" aria-pressed="false">Good (green)</button>
   <button id="bad" aria-pressed="true">Needs work (red)</button>
   <select id="label" aria-label="What the mark is about"></select>
   <button id="undo">Undo mark</button>
-  <button id="view">Show heightmap</button>
+  <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Height colours</option><option value="h">Heightmap</option></select></label>
   <span id="status"></span>
 </div>
 <div class="views">
-  <figure><figcaption id="realName">Real</figcaption><div><img id="real" alt="Real terrain"></div></figure>
+  <figure><figcaption><span id="realName">Real</span> <label>I like this (yellow) <select id="want"></select></label></figcaption>
+    <div><img id="real" alt="Real terrain"><canvas id="realInk" width="768" height="768"></canvas></div></figure>
   <figure><figcaption id="madeName">Generated: draw here</figcaption>
     <div><img id="made" alt="Generated terrain"><canvas id="ink" width="768" height="768"></canvas></div></figure>
 </div>
@@ -42,10 +48,19 @@ const LABELS = {
         "square patches or seams", "wrong scale of detail", "other"],
   good: ["ridges look right", "valleys look right", "cliffs or rock look right", "slopes look right", "other"],
 };
+const WANTED = [
+  "directional ridges", "scratches or striations", "rugged ridge tops", "boulders or mounds",
+  "cliffs or rock bands", "fracture grid or blocks", "talus or scree", "smooth rock slabs",
+  "one steep side, one gentle", "valley shape or floor", "other",
+];
+// low to high, relative to each picture's own height range
+const TINTS = [[60, 110, 70], [130, 160, 80], [215, 195, 110], [190, 130, 80], [150, 90, 80], [245, 245, 245]];
 const $ = (id) => document.getElementById(id);
 const pairs = await (await fetch("pairs.json")).json();
 const marks = await (await fetch("marks.json")).json();
-let at = 0, good = false, heightmap = false, stroke = null;
+let at = 0, good = false, stroke = null;
+const coloured = {};
+$("want").replaceChildren(...WANTED.map((text) => new Option(text)));
 
 const entry = () => (marks[at] ??= { strokes: [], note: "" });
 async function save() {
@@ -59,55 +74,94 @@ function setVerdict(value) {
   $("label").replaceChildren(...LABELS[value ? "good" : "bad"].map((text) => new Option(text)));
 }
 function draw() {
-  const g = $("ink").getContext("2d");
-  g.clearRect(0, 0, 768, 768);
-  g.lineWidth = 4;
-  g.lineJoin = g.lineCap = "round";
-  g.font = "16px system-ui";
-  for (const s of entry().strokes) {
-    g.strokeStyle = g.fillStyle = s.good ? "#3cdc5a" : "#ff463c";
-    g.beginPath();
-    s.points.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x * 768, y * 768));
-    g.stroke();
-    g.fillText(s.label, s.points[0][0] * 768 + 6, s.points[0][1] * 768 - 6);
+  for (const [id, real] of [["ink", false], ["realInk", true]]) {
+    const g = $(id).getContext("2d");
+    g.clearRect(0, 0, 768, 768);
+    g.lineWidth = 4;
+    g.lineJoin = g.lineCap = "round";
+    g.font = "16px system-ui";
+    for (const s of entry().strokes) {
+      if (!!s.real !== real) continue;
+      g.strokeStyle = g.fillStyle = real ? "#ffd23c" : s.good ? "#3cdc5a" : "#ff463c";
+      g.beginPath();
+      s.points.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x * 768, y * 768));
+      g.stroke();
+      g.fillText(s.label, s.points[0][0] * 768 + 6, s.points[0][1] * 768 - 6);
+    }
   }
 }
+
+async function pixels(url) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const c = document.createElement("canvas");
+  c.width = c.height = 768;
+  const g = c.getContext("2d");
+  g.drawImage(image, 0, 0);
+  return [c, g, g.getImageData(0, 0, 768, 768)];
+}
+
+// Height bands and contour lines laid over the hillshade, made here from the two saved pictures.
+async function colours(name) {
+  const [c, g, shade] = await pixels(`img/${name}_s.png`);
+  const [, , height] = await pixels(`img/${name}_h.png`);
+  const h = height.data, out = shade.data, band = (i) => Math.floor(h[i] / 16);
+  for (let i = 0; i < out.length; i += 4) {
+    const t = h[i] / 255 * (TINTS.length - 1), low = Math.min(TINTS.length - 2, Math.floor(t)), mix = t - low;
+    const edge = (i % 3072 < 3068 && band(i) !== band(i + 4)) || (i + 3072 < out.length && band(i) !== band(i + 3072));
+    const light = (0.25 + 0.95 * out[i] / 255) * (edge ? 0.55 : 1);
+    for (let k = 0; k < 3; k++) out[i + k] = (TINTS[low][k] * (1 - mix) + TINTS[low + 1][k] * mix) * light;
+  }
+  g.putImageData(shade, 0, 0);
+  return c.toDataURL();
+}
+
+async function picture(id, name) {
+  const view = $("view").value, wanted = `${name}_${view}`;
+  $(id).dataset.wanted = wanted;
+  const url = view === "c" ? await (coloured[name] ??= colours(name)) : `img/${wanted}.png`;
+  if ($(id).dataset.wanted === wanted) $(id).src = url;   // the pair may have changed meanwhile
+}
+
 function show() {
-  const p = pairs[at], kind = heightmap ? "h" : "s";
-  $("real").src = `img/${at}_real_${kind}.png`;
-  $("made").src = `img/${at}_made_${kind}.png`;
+  const p = pairs[at];
+  picture("real", `${at}_real`);
+  picture("made", `${at}_made`);
   $("where").textContent = `${at + 1} of ${pairs.length}`;
   $("realName").textContent = `Real: ${p.group.replaceAll("_", " ")}, ${p.km} km across`;
   $("madeName").textContent = `Generated (${p.preset}): draw here`;
   $("note").value = entry().note;
-  $("view").textContent = heightmap ? "Show hillshade" : "Show heightmap";
   $("status").textContent = "";
   draw();
 }
 function move(step) { at = Math.min(pairs.length - 1, Math.max(0, at + step)); show(); }
 
 const point = (e) => {
-  const box = $("ink").getBoundingClientRect();
+  const box = e.currentTarget.getBoundingClientRect();
   return [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height]
     .map((v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000);
 };
-$("ink").addEventListener("pointerdown", (e) => {
-  $("ink").setPointerCapture(e.pointerId);
-  stroke = { good, label: $("label").value, points: [point(e)] };
-  entry().strokes.push(stroke);
-});
-$("ink").addEventListener("pointermove", (e) => { if (stroke) { stroke.points.push(point(e)); draw(); } });
-$("ink").addEventListener("pointerup", () => {
-  if (!stroke) return;
-  if (stroke.points.length === 1) stroke.points.push(stroke.points[0]);   // a click leaves a dot
-  stroke = null;
-  draw();
-  save();
-});
+for (const [id, real] of [["ink", false], ["realInk", true]]) {
+  $(id).addEventListener("pointerdown", (e) => {
+    $(id).setPointerCapture(e.pointerId);
+    stroke = real ? { real, good: true, label: $("want").value, points: [point(e)] }
+      : { good, label: $("label").value, points: [point(e)] };
+    entry().strokes.push(stroke);
+  });
+  $(id).addEventListener("pointermove", (e) => { if (stroke) { stroke.points.push(point(e)); draw(); } });
+  $(id).addEventListener("pointerup", () => {
+    if (!stroke) return;
+    if (stroke.points.length === 1) stroke.points.push(stroke.points[0]);   // a click leaves a dot
+    stroke = null;
+    draw();
+    save();
+  });
+}
 $("good").onclick = () => setVerdict(true);
 $("bad").onclick = () => setVerdict(false);
 $("undo").onclick = () => { entry().strokes.pop(); draw(); save(); };
-$("view").onclick = () => { heightmap = !heightmap; show(); };
+$("view").onchange = show;
 $("back").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("note").addEventListener("change", () => { entry().note = $("note").value; save(); });
