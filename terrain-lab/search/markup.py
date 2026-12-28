@@ -1,7 +1,7 @@
 """Draw on generated terrain to say what is right and wrong with it.
 
     python -m search.markup build [name]   make a set of real / generated pairs (default: rivers)
-    python -m search.markup serve [name]   draw on them at http://127.0.0.1:8766
+    python -m search.markup serve [name] [port]  draw on them at http://127.0.0.1:8766
     python -m search.markup report [name]  list the marks and save the marked pictures
 """
 import collections
@@ -160,7 +160,7 @@ def handler(name: str):
             # JSON only and from this page only, so another site cannot write marks.
             if (self.path != "/marks.json"
                     or self.headers.get("Content-Type") != "application/json"
-                    or self.headers.get("Host") != f"127.0.0.1:{PORT}"):
+                    or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"):
                 return self.reply(b"refused", "text/plain", 403)
             marks = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             (folder(name) / "marks.json").write_text(json.dumps(marks), encoding="utf-8")
@@ -174,13 +174,13 @@ class Server(http.server.ThreadingHTTPServer):
     allow_reuse_address = False
 
 
-def serve(name: str = "rivers") -> None:
-    print(f"open http://127.0.0.1:{PORT}  (set '{name}', Ctrl+C to stop)", flush=True)
-    Server(("127.0.0.1", PORT), handler(name)).serve_forever()
+def serve(name: str = "rivers", port: int = PORT) -> None:
+    print(f"open http://127.0.0.1:{port}  (set '{name}', Ctrl+C to stop)", flush=True)
+    Server(("127.0.0.1", int(port)), handler(name)).serve_forever()
 
 
 if __name__ == "__main__":
     commands = {"build": build, "serve": serve, "report": report}
     if len(sys.argv) < 2 or sys.argv[1] not in commands or (sys.argv[2:] and sys.argv[2] not in SETS):
         raise SystemExit(__doc__)
-    commands[sys.argv[1]](*sys.argv[2:3])
+    commands[sys.argv[1]](*sys.argv[2:4])
