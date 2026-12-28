@@ -2,6 +2,7 @@
 
 **Goal:** measure what makes real landscapes look real, then improve `genetic-shaders` so its terrain
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
+Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-28
 **Now:** owner chose the hybrid valley method. WP8 not started.
