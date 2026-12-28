@@ -81,3 +81,26 @@ over `genetic-shaders` in 35 of 35 and over the branching prototype in 24 of 25.
 - The owner preferred plain noise to the branching prototype in 3 of 5 pairs.
 - `genetic-shaders` images were given a real tile's height range, which may make them busier than
   in the app. Their 0 wins are not a fair measure of the app's look.
+
+## Branching valleys: three methods (2026-12-28)
+
+`python -m prototypes.valleys.compare`. 12 mountain training tiles not used for tuning, 768 px,
+RTX 4070 Laptop. Score: lower is more like real land. Times are medians of repeated renders;
+those printed by the script vary with what else the GPU is doing.
+
+| Method | Score | Time | By eye (agent, not yet the owner) |
+|---|---|---|---|
+| Old network prototype (`prototypes/dendry/`) | 0.78 | - | Leaf-shaped facets, square seams |
+| Network, fixed | 0.45 | about 360 ms | Smooth, side valleys are only small notches |
+| Phacelle | 0.34 | about 13 ms | Dense gullies, but ridges curl and meet in stars |
+| Hybrid: network valleys, Phacelle gullies | 0.38 | about 200 ms | Longest, most connected valleys |
+
+- For scale on the same tiles: plain noise 0.72, the real tiles themselves 0.27.
+- Recommendation: Phacelle, unless the owner judges the hybrid's long valleys worth about 15 times
+  the time. The hybrid's network is recomputed 5 times per pixel; storing it in a texture should
+  cut that a lot, but this is untried.
+- The score was fooled twice during tuning (broken terrain with knife-edged walls scored 0.34), so
+  settings were also checked by eye.
+- Neither method makes the flat, silted valley floors seen in real tiles. Faint square patches
+  remain in places.
+- Settings were tuned by random search on 6 other tiles. Warp (`bend`) was left fixed.

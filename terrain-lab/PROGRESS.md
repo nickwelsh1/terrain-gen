@@ -4,8 +4,8 @@
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
 
 **Last updated:** 2026-12-28
-**Now:** Gate B passed. WP8 not started.
-**Next:** owner reviews the branching valley prototype, then WP8.
+**Now:** three valley methods built and compared (`prototypes/valleys/`).
+**Next:** owner picks Phacelle or the hybrid, then WP8.
 
 `[x]` done, `[ ]` to do.
 
@@ -51,8 +51,9 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
   - [ ] Copy `genetic-shaders` to `app/`
   - [ ] Choose how to make branching valleys
     - [x] Prototype without water simulation (`prototypes/dendry/`)
-    - [ ] Owner reviews the prototype
-    - [ ] Compare with Runevision Phacelle and with multi-pass erosion, for looks and speed
+    - [x] Compare with Runevision Phacelle, and a hybrid of the two, for looks and speed
+    - [ ] Owner picks Phacelle or the hybrid
+    - [ ] Compare with multi-pass erosion (not yet built)
   - [ ] Thermal erosion (scree at a natural angle)
 - [ ] WP9 New shader operations
   - [ ] Terraces and rock layers
