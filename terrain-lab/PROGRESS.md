@@ -5,8 +5,8 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-28
-**Now:** WP9 shapes are in `app/`, being tuned. Owner is marking up River Valleys. See [HANDOFF.md](HANDOFF.md).
-**Next:** finish WP9 testing; turn the owner's marks into a fix list.
+**Now:** WP9 shapes are built and tested; four of five do not look right yet. Owner is marking up River Valleys.
+**Next:** rework mesas, fault blocks, lopsided ridges and dunes; turn the owner's marks into a fix list.
 
 `[x]` done, `[ ]` to do.
 
@@ -57,7 +57,9 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
   - [ ] Owner reviews the River Valleys preset
   - [ ] Compare with multi-pass water erosion (not built)
 - [ ] WP9 New shader operations
-  - [ ] Terraces and rock layers
+  - [x] Build the four shapes and tune them on real tiles (`search/REPORT.md`)
+  - [x] Terraces and rock layers in canyons
+  - [ ] Mesas: flat tops with cliffs
   - [ ] Fault and block structure
   - [ ] Lopsided slopes and dunes
 - [ ] WP10 Automated search

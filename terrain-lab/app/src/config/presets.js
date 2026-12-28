@@ -13,8 +13,8 @@ export const PRESETS = {
     erosionCellScale: 0.7, erosionNormalization: 0.5,
   }),
   'Canyon Lands': preset({
-    noiseType: 6, frequency: 3.0, octaves: 4, persistence: 0.4, plateauRim: 0.8, terraces: 0.6, terraceSteps: 12,
-    erosionMode: 1, erosionScale: 0.15, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.07,
+    noiseType: 6, frequency: 2.14, octaves: 4, persistence: 0.4, plateauRim: 0.423, terraces: 0.404, terraceSteps: 9.455,
+    erosionMode: 1, erosionScale: 0.128, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.15,
   }),
   'Mesa Country': preset({
     noiseType: 1, frequency: 2.6, octaves: 5, persistence: 0.45, plateauRim: 0.95, terraces: 0.7, terraceSteps: 7,

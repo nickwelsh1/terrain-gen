@@ -125,3 +125,25 @@ those printed by the script vary with what else the GPU is doing.
 - The last row's preset is made for stylised viewing: given real height ranges it is far too busy.
 - Rivers drain to the edge of the built region, not to a sea. Separate tiles or zoom levels do not
   yet share rivers.
+
+## WP9: landform shapes (2026-12-28)
+
+Terraces and rock layers, fault blocks, lopsided ridges and dunes are in
+`app/src/shaders/chunks/landforms.glsl.js`. Each preset was tuned twice on 6 real tiles of its group,
+with the shape off and on, then scored on 6 other tiles. Lower is more like real land.
+
+| Preset | Off | On | Off (weighted) | On (weighted) | By eye |
+|---|---|---|---|---|---|
+| Canyon Lands | 0.64 | 0.59 | 0.62 | 0.55 | Better tuned: the contour-like stripes are gone |
+| Mesa Country | 0.90 | 0.86 | 1.19 | 1.06 | Fails: no flat tops; stripes, not cliffs |
+| Fault Blocks | 0.75 | 0.70 | 0.78 | 0.58 | Fails: not blocky; small ladder-like faults where lines meet |
+| Lopsided Ridges | 0.86 | 0.74 | 0.55 | 0.47 | Fails: cracked ground, not ridges |
+| Dune Sea | 1.28 | 1.17 | 1.30 | 1.13 | Tuned looks like rough noise; the hand-set preset looks more like dunes |
+
+- Every shape improves the score, so the plan's test is met on numbers. By eye only Canyon Lands is
+  clearly better. **WP9 is not done.**
+- Only Canyon Lands took its tuned settings. The other four presets keep their hand-set values.
+- One try at mesas (flat tops over the River Network) did not give flat tops.
+- The GLSL export compiles for the four presets it supports, as GLSL ES 3.00 (Shadertoy). It does not
+  compile as ES 1.00, which has no `tanh`. Canyon Lands cannot be exported (River Network).
+- Dunes have only 6 reference tiles.
