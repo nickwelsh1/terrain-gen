@@ -15,6 +15,8 @@ uniform int uOctaves;
 uniform float uPersistence;
 uniform float uLacunarity;
 uniform int uNoiseType;
+uniform sampler2D uRiverTex;   // drawn by hybrid/RiverBaker.js
+uniform vec4 uRiverRect;       // origin.xy, 1 / size.xy in noise space
 uniform float uWarpIntensity;
 uniform float uWarpFrequency;
 uniform int uWarpOctaves;
@@ -54,6 +56,10 @@ export const NOISE_LIB =
   /* glsl */ `
 float baseHeightAt(vec2 p) {
   vec2 wp = domainWarp(p, uSeed, uWarpIntensity, uWarpFrequency, uWarpOctaves, uPersistence);
+  if (uNoiseType == 6) {
+    float detail = fbm(wp, 1, uOctaves, uPersistence, uLacunarity, uSeed) - 0.5;
+    return texture2D(uRiverTex, (wp - uRiverRect.xy) * uRiverRect.zw).r + detail * uPersistence * 0.06;
+  }
   return fbm(wp, uNoiseType, uOctaves, uPersistence, uLacunarity, uSeed);
 }
 
@@ -113,6 +119,10 @@ vec2 erodedHeightAndRidge(vec2 p) {
     // Shift fadeTarget negative inside incised canyon basins so gullies carve
     // downward into the canyon walls rather than raising pointy peaks on the plateau.
     float fadeTarget = clamp((h - 0.5) * 2.6 - uPlateauRim * inBasin * 0.85, -1.0, 1.0);
+    // A river network knows where its valley bottoms and crests are, whatever their height.
+    if (uNoiseType == 6) {
+      fadeTarget = texture2D(uRiverTex, (p - uRiverRect.xy) * uRiverRect.zw).g;
+    }
     er = erosionFilterRunevision(
       ep,
       baseHS,

@@ -5,8 +5,8 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-28
-**Now:** owner chose the hybrid valley method. WP8 not started.
-**Next:** WP8, starting with a copy of `genetic-shaders` in `app/`.
+**Now:** WP8 built: `app/` has a River Network base shape (the hybrid). Waiting for the owner's eye.
+**Next:** owner tries the River Valleys preset (`pnpm -C terrain-lab/app dev`), then WP9.
 
 `[x]` done, `[ ]` to do.
 
@@ -49,13 +49,13 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 ## Better terrain
 
 - [ ] WP8 Better erosion and valleys
-  - [ ] Copy `genetic-shaders` to `app/`
-  - [ ] Choose how to make branching valleys
-    - [x] Prototype without water simulation (`prototypes/dendry/`)
-    - [x] Compare with Runevision Phacelle, and a hybrid of the two, for looks and speed
-    - [x] Owner picks: the hybrid. Keep `prototypes/dendry/` too, its canyon style is better
-    - [ ] Compare with multi-pass erosion (not yet built)
-  - [ ] Thermal erosion (scree at a natural angle)
+  - [x] Copy `genetic-shaders` to `app/`
+  - [x] Choose how to make branching valleys: the hybrid (keep `prototypes/dendry/`, its canyon style is better)
+  - [x] Add the hybrid to `app/` and make it fast enough
+  - [x] Rivers drain to the edge of the map; none end at a point
+  - [x] Loose rock slide (on the base shape; the effect is small)
+  - [ ] Owner reviews the River Valleys preset
+  - [ ] Compare with multi-pass water erosion (not built)
 - [ ] WP9 New shader operations
   - [ ] Terraces and rock layers
   - [ ] Fault and block structure
@@ -64,6 +64,7 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
   - [ ] Stronger drainage measures first
   - [ ] Search for each landform group; keep warp locked (`AGENTS.md`)
 - [ ] WP11 Bring the results into the app
+  - [ ] GLSL export of River Network (not possible yet: the river tree is built outside the shader)
   - [ ] New presets, 16-bit target loading and scoring, shader export, report
 
 ## Owner's observations (not yet in the plan)

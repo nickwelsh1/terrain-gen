@@ -133,3 +133,6 @@ A copy of `genetic-shaders`, made for WP8. Fixes here do not reach the original.
 **Domain warp:** more warp can raise the match score while taking terrain further from real
 landscapes. Do not unlock `warpIntensity` or `warpFrequency`, or widen their ranges, to gain score.
 See `../AGENTS.md`.
+
+**River Network** (noise type 6): `src/hybrid/`. Test with `node --test test-rivers.mjs`. Do not add
+a warp or river-bend gene to gain score (see above).

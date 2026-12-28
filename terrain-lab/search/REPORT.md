@@ -104,3 +104,24 @@ those printed by the script vary with what else the GPU is doing.
 - Neither method makes the flat, silted valley floors seen in real tiles. Faint square patches
   remain in places.
 - Settings were tuned by random search on 6 other tiles. Warp (`bend`) was left fixed.
+
+## WP8: the hybrid in `app/` (2026-12-28)
+
+12 mountain training tiles, 512 px, RTX 4070 Laptop. Score: lower is more like real land.
+
+| Version | Score | Time, same seed | Time, new seed |
+|---|---|---|---|
+| Hybrid prototype (768 px) | 0.38 | about 200 ms | the same |
+| `app/`, River Valleys preset | 0.45 | about 6 ms | about 12 ms (30 ms the first time) |
+| `app/`, with Loose Rock Slide 0.7 | 0.46 | about 6 ms | about 12 ms |
+| `app/`, Runevision Eroded Peaks preset | 1.04 | about 6 ms | - |
+
+- The river tree is built once in JavaScript and its height drawn once into a float texture, so
+  the main shader costs no more than other presets.
+- `app/` scores a little worse than the prototype and was not tuned against the score. By eye
+  (agent only) its ridges and winding valleys look closer to real, with no square patches.
+- Loose Rock Slide rounds ridges and fills valley bottoms slightly. It acts on the base shape,
+  before the gullies are carved.
+- The last row's preset is made for stylised viewing: given real height ranges it is far too busy.
+- Rivers drain to the edge of the built region, not to a sea. Separate tiles or zoom levels do not
+  yet share rivers.

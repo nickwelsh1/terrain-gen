@@ -11,6 +11,9 @@ import { seedToVec2 } from './uniforms.js';
 // Generates a self-contained, Shadertoy-compatible GLSL fragment shader
 // with the genotype's gene values baked in as constants.
 export function generateStandaloneGLSL(genotype) {
+  if (Math.round(genotype.genes.noiseType) === 6) {
+    return '// River Network cannot be exported yet: its river tree is built outside the shader.\n';
+  }
   const g = genotype.genes;
   const [sx, sy] = seedToVec2(g.seed);
   const f = (v) => {

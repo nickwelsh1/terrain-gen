@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RiverBaker } from '../hybrid/RiverBaker.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FRAG_2D, FRAG_3D } from '../shaders/heightmap.frag.glsl.js';
 import { VERT_2D, VERT_3D } from '../shaders/heightmap.vert.glsl.js';
@@ -17,6 +18,7 @@ export class HeroPreviewRenderer {
       antialias: true,
       powerPreference: 'high-performance',
     });
+    this.rivers = new RiverBaker(this.renderer);
     this.mode = '2d';
     this.dirty = true;
 
@@ -107,6 +109,8 @@ export class HeroPreviewRenderer {
   update(genotype) {
     syncUniforms(this.uniforms2d, genotype);
     syncUniforms(this.uniforms3d, genotype);
+    this.rivers.prepare(genotype.genes, this.uniforms2d);
+    this.rivers.prepare(genotype.genes, this.uniforms3d);
     this.dirty = true;
   }
 
@@ -142,6 +146,7 @@ export class HeroPreviewRenderer {
     if (this._cancelWarmup3d) this._cancelWarmup3d();
     this._resizeObserver.disconnect();
     this.controls.dispose();
+    this.rivers.dispose();
     this.renderer.dispose();
   }
 }

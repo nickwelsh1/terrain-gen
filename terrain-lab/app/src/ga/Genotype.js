@@ -47,6 +47,9 @@ export class Genotype {
       });
     }
 
+    // The river tree grows with the square of the frequency; keep it affordable.
+    if (g.noiseType === 6 && !isLocked('frequency')) g.frequency = Math.min(g.frequency, 8);
+
     // Guardrail 1 — Nyquist frequency cap: max octave frequency stays below
     // the sub-pixel aliasing threshold. Adjusts unlocked genes first.
     const NYQUIST = 96.0;

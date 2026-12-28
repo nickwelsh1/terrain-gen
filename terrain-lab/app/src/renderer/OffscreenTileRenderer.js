@@ -4,6 +4,7 @@ import { VERT_2D } from '../shaders/heightmap.vert.glsl.js';
 import { createUniforms, syncUniforms } from '../shaders/uniforms.js';
 import { rgbaToLuminance } from '../matcher/ImageAnalyzer.js';
 import { ANALYSIS_SIZE_ULTRA } from '../matcher/FeatureExtractor.js';
+import { RiverBaker } from '../hybrid/RiverBaker.js';
 import { centerIndexFor, radialDistance } from '../ga/GeneticEngine.js';
 
 const FRAME_BUDGET_MS = 8;
@@ -58,6 +59,7 @@ export class OffscreenTileRenderer {
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.uniforms = createUniforms();
+    this.rivers = new RiverBaker(this.renderer);
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT_2D,
       fragmentShader: FRAG_2D,
@@ -170,6 +172,7 @@ export class OffscreenTileRenderer {
       canvas.height = this.tileSize;
     }
     syncUniforms(this.uniforms, genotype);
+    this.rivers.prepare(genotype.genes, this.uniforms);
     this.renderer.render(this.scene, this.camera);
     ctx.drawImage(this.renderer.domElement, 0, 0);
   }
@@ -178,6 +181,7 @@ export class OffscreenTileRenderer {
   renderToCanvas(genotype, canvas, size = 256) {
     this.renderer.setSize(size, size, false);
     syncUniforms(this.uniforms, genotype);
+    this.rivers.prepare(genotype.genes, this.uniforms);
     this.renderer.render(this.scene, this.camera);
     if (canvas.width !== size) {
       canvas.width = size;
@@ -200,6 +204,7 @@ export class OffscreenTileRenderer {
   sampleLuminance(genotype, size) {
     const master = this._getTarget(ANALYSIS_SIZE_ULTRA);
     syncUniforms(this.uniforms, genotype);
+    this.rivers.prepare(genotype.genes, this.uniforms);
     const prevColorMode = this.uniforms.uColorMode.value;
     this.uniforms.uColorMode.value = 0;
     this.renderer.setRenderTarget(master);
@@ -234,6 +239,7 @@ export class OffscreenTileRenderer {
       blitMesh.geometry.dispose();
       blitMesh.material.dispose();
     }
+    this.rivers.dispose();
     this.renderer.dispose();
   }
 }

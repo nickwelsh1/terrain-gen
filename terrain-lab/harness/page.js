@@ -1,16 +1,21 @@
-// Renders the unmodified genetic-shaders height shader into a float target.
+// Renders a height shader into a float target: genetic-shaders, or with ?app the copy in app/.
 import * as THREE from 'three';
-import { FRAG_2D } from '/genetic-shaders/src/shaders/heightmap.frag.glsl.js';
-import { VERT_2D } from '/genetic-shaders/src/shaders/heightmap.vert.glsl.js';
-import { createUniforms, syncUniforms } from '/genetic-shaders/src/shaders/uniforms.js';
-import { Genotype } from '/genetic-shaders/src/ga/Genotype.js';
-import { PRESETS } from '/genetic-shaders/src/config/presets.js';
+
+const useApp = new URLSearchParams(location.search).has('app');
+const root = useApp ? '/terrain-lab/app/src' : '/genetic-shaders/src';
+const { FRAG_2D } = await import(`${root}/shaders/heightmap.frag.glsl.js`);
+const { VERT_2D } = await import(`${root}/shaders/heightmap.vert.glsl.js`);
+const { createUniforms, syncUniforms } = await import(`${root}/shaders/uniforms.js`);
+const { Genotype } = await import(`${root}/ga/Genotype.js`);
+const { PRESETS } = await import(`${root}/config/presets.js`);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 const gl = renderer.getContext();
 if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float render targets unsupported');
 
 const uniforms = createUniforms();
+// The River Network shape is drawn to a texture before the main pass.
+const rivers = useApp ? new (await import(`${root}/hybrid/RiverBaker.js`)).RiverBaker(renderer) : null;
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -33,6 +38,7 @@ function prepare(genes) {
     const genotype = new Genotype(genes);
     syncUniforms(uniforms, genotype);
     uniforms.uColorMode.value = 0; // grayscale: red channel is the height
+    rivers?.prepare(genotype.genes, uniforms);
     return genotype.genes;
 }
 

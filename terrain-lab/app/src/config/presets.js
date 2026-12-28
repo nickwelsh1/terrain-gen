@@ -6,6 +6,12 @@ function preset(overrides) {
 
 // Starter presets keyed by display name. Values are raw genotype genes.
 export const PRESETS = {
+  'River Valleys': preset({
+    noiseType: 6, frequency: 4.0, octaves: 4, persistence: 0.4, lacunarity: 2.0, warpIntensity: 0.03,
+    erosionMode: 1, erosionStrength: 0.14, erosionScale: 0.15, erosionOctaves: 5, erosionGain: 0.5,
+    erosionLacunarity: 2.0, erosionDetail: 0.8, erosionGullyWeight: 0.36, erosionRounding: 0.1,
+    erosionCellScale: 0.7, erosionNormalization: 0.5,
+  }),
   'Soft Foothills': preset({
     noiseType: 1, frequency: 3.2, octaves: 5, persistence: 0.48, lacunarity: 2.0,
     warpIntensity: 0.03, warpFrequency: 0.7, ridgeSharpness: 1.0,

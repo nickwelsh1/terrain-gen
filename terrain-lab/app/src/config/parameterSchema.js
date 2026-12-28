@@ -14,9 +14,9 @@ export const GENE_GROUPS = {
 export const SCHEMA = [
   // --- Core noise ---
   {
-    key: 'noiseType', group: 'core', type: 'enum', min: 0, max: 5, step: 1, def: 1,
+    key: 'noiseType', group: 'core', type: 'enum', min: 0, max: 6, step: 1, def: 1,
     label: 'Noise Type',
-    options: ['Perlin', 'Simplex', 'Worley F1', 'Worley Crackle', 'Ridged Multifractal', 'Perlin-Worley Hybrid'],
+    options: ['Perlin', 'Simplex', 'Worley F1', 'Worley Crackle', 'Ridged Multifractal', 'Perlin-Worley Hybrid', 'River Network'],
     hint: 'Picks the basic pattern the terrain is built from, such as soft hills, cells, cracks or sharp ridges.',
   },
   {
@@ -38,6 +38,11 @@ export const SCHEMA = [
   {
     key: 'lacunarity', group: 'core', type: 'float', min: 1.5, max: 3.2, step: 0.01, def: 2.0, label: 'Lacunarity',
     hint: 'Sets how much smaller each finer layer of detail is than the one before it.',
+  },
+
+  {
+    key: 'scree', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Loose Rock Slide',
+    hint: 'River Network only: lets loose rock slide off steep ground until slopes settle, more at higher values.',
   },
 
   // --- Domain warping ---

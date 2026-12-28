@@ -15,7 +15,7 @@ const MUTATION_STEP = 0.07;
 
 // Relative dominant spatial frequency of each noise family at uFrequency = 1:
 // 0: Perlin, 1: Simplex, 2: Worley F1, 3: Worley Crackle, 4: Ridged, 5: Perlin-Worley
-export const NOISE_FREQ_SCALE = [1.0, 1.6, 1.05, 1.75, 1.7, 1.35];
+export const NOISE_FREQ_SCALE = [1.0, 1.6, 1.05, 1.75, 1.7, 1.35, 1.0];
 
 // Converts a frequency from oldNoiseType to newNoiseType so perceived feature
 // scale stays invariant when jumping across noise families.

@@ -8,6 +8,8 @@ export function createUniforms() {
     uPersistence: { value: 0.5 },
     uLacunarity: { value: 2.0 },
     uNoiseType: { value: 1 },
+    uRiverTex: { value: null },
+    uRiverRect: { value: [0, 0, 1, 1] },
     uWarpIntensity: { value: 0.0 },
     uWarpFrequency: { value: 1.0 },
     uWarpOctaves: { value: 2 },
