@@ -5,8 +5,8 @@ looks much more like them without becoming much slower. Full plan: `../docs/terr
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 **Last updated:** 2026-12-29
-**Now:** the owner has marked the WP9 pairs; see the fix list below.
-**Next:** drainage first (mesa and canyon), after the owner agrees.
+**Now:** canyon mode (winding rivers, branching gullies) is in Canyon Lands and Mesa Country; ready for the owner to mark (`serve drain 8768`).
+**Next:** fix what those marks show, then direction and rougher surfaces (fix list below).
 
 `[x]` done, `[ ]` to do.
 
@@ -109,3 +109,12 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
    are perfectly flat; canyon has some cone-like peaks.
 4. Dunes: crests too smooth; more than one kind of dune field is needed.
 5. Liked: some canyon valleys, the fault scarp's slopes, some lopsided ridges.
+
+### Canyon mode (2026-12-29)
+
+- Built in `app/src/hybrid/` (genes `gorge`, `meander`, `gorgeWidth`; off by default, River Valleys unchanged).
+  About 0.1 s to build a map, then 1-2 ms a frame. Not exportable to GLSL, like River Network.
+- The automatic score got worse (lower is better): Canyon Lands 0.59 to 0.96, Mesa Country 1.05 to 1.25.
+  The previous presets are in commit d7fca0a. The owner's eye decides which to keep.
+- Mark-up page: marks have IDs and editable labels; a middle-half (5 km) zoom. 40 km needs new downloads
+  and a way to pan and zoom out in the generator.

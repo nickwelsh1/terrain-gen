@@ -21,13 +21,15 @@ from harness.render import open_harness
 from .gate_b import sidecars
 
 PORT = 8766
-SIZE = 768
+SIZE = 1024   # the tiles' own resolution, so zooming in shows real detail
 APP = "/terrain-lab/harness/page.html?app"
 PAGE = Path(__file__).with_name("markup.html")
 REPORTS = Path(__file__).resolve().parents[1] / "reports"
 # name: list of (app preset, real landform groups to show beside it, number of pairs)
 SETS = {
     "rivers": [("River Valleys", ["alpine", "mountains", "rounded_mountains", "foothills"], 8)],
+    # the same tiles and seeds as the first six pairs of wp9
+    "drain": [("Canyon Lands", ["canyon"], 3), ("Mesa Country", ["mesa"], 3)],
     "wp9": [("Canyon Lands", ["canyon"], 3), ("Mesa Country", ["mesa"], 3),
             ("Fault Blocks", ["cliffs", "escarpment"], 3), ("Lopsided Ridges", ["escarpment"], 2),
             ("Dune Sea", ["dune_field"], 3)],
@@ -65,10 +67,10 @@ def build(name: str = "rivers", seed: int = 1) -> None:
             for path, tile in pool[:count]:
                 number = len(pairs)
                 metres = downsample(decode(read_png(path.with_suffix(".png")),
-                                           tile["elev_min_m"], tile["elev_max_m"]), 512)
-                m_per_px = tile["m_per_px"] * tile["size_px"] / 512
+                                           tile["elev_min_m"], tile["elev_max_m"]), SIZE)
+                m_per_px = tile["m_per_px"] * tile["size_px"] / SIZE
                 genes = {**presets[preset], "seed": round(rng.uniform(1, 999), 1)}
-                raw = np.asarray(harness.render(genes, 512)[0], dtype=np.float64)
+                raw = np.asarray(harness.render(genes, SIZE)[0], dtype=np.float64)
                 # The generated shape gets the real tile's height range, as in the score.
                 made = (raw - raw.min()) / max(float(np.ptp(raw)), 1e-9) * float(np.ptp(metres))
                 for kind, heights in (("real", metres), ("made", made)):

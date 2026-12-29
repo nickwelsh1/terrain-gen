@@ -12,7 +12,8 @@
   button[aria-pressed="true"] { border-color: #fff; background: #444; }
   .views { display: flex; flex-wrap: wrap; gap: 10px; }
   figure { margin: 0; flex: 1 1 320px; max-width: 768px; }
-  figure div { position: relative; aspect-ratio: 1; }
+  figure div { position: relative; aspect-ratio: 1; overflow: hidden; }
+  .close img, .close canvas { transform: scale(2); }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { touch-action: none; cursor: crosshair; }
   .direction { max-width: 1546px; margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #ffd23c; background: #1c1c1c; }
@@ -36,6 +37,7 @@ become the list for extra detail layers. The two pictures may not be at the same
   <button id="bad" aria-pressed="true">Needs work (red)</button>
   <select id="label" aria-label="What the mark is about"></select>
   <button id="undo">Undo mark</button>
+  <label>Area <select id="zoom"><option value="1">Whole picture</option><option value="2">Middle half (5 km of 10)</option></select></label>
   <label><input type="checkbox" id="names"> Show label names</label>
   <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Height colours</option><option value="h">Heightmap</option></select></label>
   <span id="status"></span>
@@ -151,20 +153,20 @@ async function pixels(url) {
   image.src = url;
   await image.decode();
   const c = document.createElement("canvas");
-  c.width = c.height = 768;
+  const size = c.width = c.height = image.naturalWidth;
   const g = c.getContext("2d");
   g.drawImage(image, 0, 0);
-  return [c, g, g.getImageData(0, 0, 768, 768)];
+  return [c, g, g.getImageData(0, 0, size, size)];
 }
 
 // Height bands and contour lines laid over the hillshade, made here from the two saved pictures.
 async function colours(name) {
   const [c, g, shade] = await pixels(`img/${name}_s.png`);
   const [, , height] = await pixels(`img/${name}_h.png`);
-  const h = height.data, out = shade.data, band = (i) => Math.floor(h[i] / 16);
+  const h = height.data, out = shade.data, band = (i) => Math.floor(h[i] / 16), row = shade.width * 4;
   for (let i = 0; i < out.length; i += 4) {
     const t = h[i] / 255 * (TINTS.length - 1), low = Math.min(TINTS.length - 2, Math.floor(t)), mix = t - low;
-    const edge = (i % 3072 < 3068 && band(i) !== band(i + 4)) || (i + 3072 < out.length && band(i) !== band(i + 3072));
+    const edge = (i % row < row - 4 && band(i) !== band(i + 4)) || (i + row < out.length && band(i) !== band(i + row));
     const light = (0.25 + 0.95 * out[i] / 255) * (edge ? 0.55 : 1);
     for (let k = 0; k < 3; k++) out[i + k] = (TINTS[low][k] * (1 - mix) + TINTS[low + 1][k] * mix) * light;
   }
@@ -221,6 +223,8 @@ $("good").onclick = () => setVerdict(true);
 $("bad").onclick = () => setVerdict(false);
 $("undo").onclick = () => { entry().strokes.pop(); draw(); list(); save(); };
 $("names").onchange = draw;
+// pointer positions are read from the scaled canvas, so marks land in the right place when zoomed
+$("zoom").onchange = () => document.querySelector(".views").classList.toggle("close", $("zoom").value === "2");
 $("view").onchange = show;
 $("back").onclick = () => move(-1);
 $("next").onclick = () => move(1);
