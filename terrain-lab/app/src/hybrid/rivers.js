@@ -154,3 +154,111 @@ export function buildRivers(seed, cells) {
   const inside = nodes.filter((n) => n.x > 0 && n.y > 0 && n.x < cells && n.y < cells).map((n) => n.z);
   return { nodes, segments, trunkCount, zMin: Math.min(...inside), zMax: Math.max(...inside) };
 }
+
+// ---- Canyon mode: winding rivers with branching side gullies, for walls cut from a tableland ----
+
+const TROUGH = 0.3, FALL = 0.14;   // a low line across the map that collects one main river
+
+/**
+ * Channel pieces as {a, b, floor}: `a` is the downstream end, z the bed height, `lift` how far the
+ * channel has faded out (0 = a full canyon, `width` = nothing), `floor` the half-width of its floor.
+ */
+export function buildCanyons(seed, cells, meander, width) {
+  const low = -MARGIN - BORDER;
+  const side = Math.ceil(cells) + 2 * (MARGIN + BORDER);
+  const nodes = [];
+  const turn = hash2(11, 5, 3, seed)[0] * 2 * Math.PI;
+  const ux = Math.cos(turn), uy = Math.sin(turn), mid = cells / 2;
+  for (let j = 0; j < side; j++) {
+    for (let i = 0; i < side; i++) {
+      const [hx, hy] = hash2(low + i, low + j, 1, seed);
+      const x = low + i + 0.15 + 0.7 * hx, y = low + j + 0.15 + 0.7 * hy;
+      const along = (x - mid) * ux + (y - mid) * uy, across = (y - mid) * ux - (x - mid) * uy;
+      const slope = TROUGH * Math.abs(across) + FALL * along;
+      nodes.push({ i, j, x, y, land: 0.5 * land(x, y, seed) + slope, area: 1 });
+    }
+  }
+  drainNodes(nodes, side);
+  nodes.forEach((n) => { n.z = n.level * 0.5; });
+  // A node is always higher than the node it drains to, so this order passes all water down.
+  for (const n of nodes.slice().sort((p, q) => q.level - p.level)) if (n.parent) n.parent.area += n.area;
+
+  const pieces = [];
+  const size = (area) => Math.min(1, Math.sqrt(area / 24));
+  // The biggest river flowing into each node: the one its own reach runs smoothly on into.
+  for (const n of nodes) {
+    const down = n.parent;
+    if (down && (!down.main || n.area > down.main.area)) down.main = n;
+  }
+  for (const node of nodes) {
+    const down = node.parent;
+    if (!down) continue;
+    const big = size(node.area);
+    const lift = width * 0.75 * (1 - big) ** 2;
+    const floor = 0.006 + 0.05 * big * big;
+    // A curve through the river's nodes (Catmull-Rom), then bends added across it. The bends are
+    // nothing at the nodes and turn the same way round in every reach, so they join smoothly.
+    const before = down.parent ?? { x: 2 * down.x - node.x, y: 2 * down.y - node.y };
+    const after = node.main ?? { x: 2 * node.x - down.x, y: 2 * node.y - down.y };
+    const curve = (k, t) => {
+      const p0 = before[k], p1 = down[k], p2 = node[k], p3 = after[k];
+      return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t
+        + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+    };
+    const swing = meander * (0.04 + 0.2 * big);
+    let last = { x: down.x, y: down.y, z: down.z, lift };
+    for (let k = 1; k <= 40; k++) {
+      const t = k / 40;
+      const along = t + meander * 0.05 * Math.sin(4 * Math.PI * t);   // leans the bends into loops
+      const off = swing * (Math.sin(2 * Math.PI * t) + 0.25 * Math.sin(6 * Math.PI * t));
+      const dx = curve('x', along + 0.01) - curve('x', along - 0.01);
+      const dy = curve('y', along + 0.01) - curve('y', along - 0.01);
+      const len = Math.hypot(dx, dy) || 1;
+      const next = { x: curve('x', along) - (dy / len) * off, y: curve('y', along) + (dx / len) * off,
+        z: down.z + (node.z - down.z) * t, lift };
+      pieces.push({ a: last, b: next, floor, level: 0 });
+      last = next;
+    }
+  }
+
+  // Side gullies, three sizes. Each joins an older channel and fades out towards its head.
+  for (const [level, scale, reach] of [[1, 1 / 2.5, 1.5], [2, 1 / 6, 1.6], [3, 1 / 14, 1.6]]) {
+    const bins = new Map();
+    for (const piece of pieces) {
+      const key = `${Math.floor(piece.a.x)},${Math.floor(piece.a.y)}`;
+      if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push(piece);
+    }
+    const from = Math.floor((-MARGIN - 0.3) / scale), to = Math.ceil((cells + MARGIN + 0.3) / scale);
+    for (let j = from; j <= to; j++) {
+      for (let i = from; i <= to; i++) {
+        const [hx, hy] = hash2(i, j, 2 + level, seed);
+        const head = { x: (i + 0.1 + 0.8 * hx) * scale, y: (j + 0.1 + 0.8 * hy) * scale };
+        let best = 1e18, mouth = null, floor = 0;
+        for (let v = -1; v <= 1; v++) {
+          for (let u = -1; u <= 1; u++) {
+            for (const p of bins.get(`${Math.floor(head.x) + u},${Math.floor(head.y) + v}`) ?? []) {
+              const d = (head.x - p.a.x) ** 2 + (head.y - p.a.y) ** 2;
+              if (d < best) { best = d; mouth = p.a; floor = p.floor; }
+            }
+          }
+        }
+        if (!mouth || mouth.lift > 0.7 * width) continue;
+        const length = Math.sqrt(best);
+        if (length > reach * scale || length < 0.3 * scale) continue;
+        const dx = head.x - mouth.x, dy = head.y - mouth.y;
+        const topLift = width * (0.85 + 0.15 * level / 3);
+        let last = mouth;
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 5;
+          const off = k < 5 ? (hash2(i * 8 + k, j, 7 + level, seed)[0] - 0.5) * 0.22 : 0;
+          const next = { x: mouth.x + dx * t - dy * off, y: mouth.y + dy * t + dx * off,
+            z: mouth.z + 0.04 * length * t, lift: mouth.lift + (topLift - mouth.lift) * t ** 1.5 };
+          pieces.push({ a: last, b: next, floor: Math.min(floor, 0.006 / level), level });
+          last = next;
+        }
+      }
+    }
+  }
+  return pieces;
+}

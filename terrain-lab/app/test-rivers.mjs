@@ -1,7 +1,7 @@
 // node --test test-rivers.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRivers, drainNodes } from './src/hybrid/rivers.js';
+import { buildCanyons, buildRivers, drainNodes } from './src/hybrid/rivers.js';
 
 test('every river reaches the edge without flowing uphill', () => {
   for (const seed of [1, 137.5, 999]) {
@@ -28,4 +28,16 @@ test('a basin is filled rather than left as a dead end', () => {
 
 test('the same seed gives the same rivers', () => {
   assert.deepEqual(buildRivers(7, 4).segments, buildRivers(7, 4).segments);
+});
+
+test('canyon channels are joined up and never climb downstream', () => {
+  for (const seed of [1, 137.5, 999]) {
+    const pieces = buildCanyons(seed, 3, 1, 0.3);
+    assert.ok(pieces.some((p) => p.level === 0) && pieces.some((p) => p.level === 3));
+
+    for (const { a, b } of pieces) {
+      assert.ok([a.x, a.y, a.z, a.lift, b.x, b.y, b.z, b.lift].every(Number.isFinite));
+      assert.ok(b.z >= a.z - 1e-9, 'channel climbs downstream');
+    }
+  }
 });

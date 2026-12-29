@@ -45,6 +45,18 @@ export const SCHEMA = [
     key: 'scree', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Loose Rock Slide', optional: true,
     hint: 'River Network only: lets loose rock slide off steep ground until slopes settle, more at higher values.',
   },
+  {
+    key: 'gorge', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'Canyon Depth', optional: true,
+    hint: 'River Network only: cuts canyons with flat floors and cliffs down from a tableland, deeper at higher values.',
+  },
+  {
+    key: 'meander', group: 'core', type: 'float', min: 0, max: 1, step: 0.01, def: 0, label: 'River Winding', optional: true,
+    hint: 'Canyons only: how far the rivers swing from side to side.',
+  },
+  {
+    key: 'gorgeWidth', group: 'core', type: 'float', min: 0.1, max: 0.6, step: 0.01, def: 0.3, label: 'Canyon Width', optional: true,
+    hint: 'Canyons only: how far the walls stand back from the river.',
+  },
 
   // --- Domain warping ---
   {

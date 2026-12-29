@@ -13,12 +13,14 @@ export const PRESETS = {
     erosionCellScale: 0.7, erosionNormalization: 0.5,
   }),
   'Canyon Lands': preset({
-    noiseType: 6, frequency: 2.14, octaves: 4, persistence: 0.4, plateauRim: 0.423, terraces: 0.404, terraceSteps: 9.455,
-    erosionMode: 1, erosionScale: 0.128, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.15,
+    noiseType: 6, frequency: 2.14, octaves: 4, persistence: 0.2, gorge: 1.0, meander: 0.8, gorgeWidth: 0.34,
+    terraces: 0.404, terraceSteps: 9.455,
+    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.04,
   }),
   'Mesa Country': preset({
-    noiseType: 6, frequency: 4.5, octaves: 4, persistence: 0.4, warpIntensity: 0.03, mesas: 1.0, mesaSize: 1.3, terraces: 0.25, terraceSteps: 8,
-    erosionMode: 1, erosionScale: 0.13, erosionOctaves: 4, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.13,
+    noiseType: 6, frequency: 3.0, octaves: 4, persistence: 0.2, gorge: 0.8, meander: 1.0, gorgeWidth: 0.2,
+    terraces: 0.25, terraceSteps: 8,
+    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.03,
   }),
   'Fault Blocks': preset({
     noiseType: 6, frequency: 3.0, octaves: 5, persistence: 0.45, warpIntensity: 0.03, faults: 1.0, faultSize: 1.3,

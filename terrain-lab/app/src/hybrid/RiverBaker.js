@@ -2,11 +2,12 @@
 // lets loose rock slide on it. The main shader then only reads the texture.
 // Textures belong to one WebGL context, so each renderer owns a baker.
 import * as THREE from 'three';
-import { buildRivers, MARGIN } from './rivers.js';
+import { buildCanyons, buildRivers, MARGIN } from './rivers.js';
 
 export const RIVER_NOISE_TYPE = 6;
 const SIZE = 512;
 const SLIDE_PASSES = 160;
+const CANYON_SIZE = 1024;
 const CACHE_LIMIT = 24;
 
 const VERT = /* glsl */ `
@@ -66,6 +67,87 @@ void main() {
 }
 `;
 
+// Canyon mode draws each channel piece as a box. The depth test keeps, for every pixel, the
+// channel it is nearest to (counting faded gullies as further away).
+const CHANNEL_VERT = /* glsl */ `
+precision highp float;
+attribute vec4 aEnds;          // a.xy, b.xy
+attribute vec4 aData;          // bed at a, bed at b, lift at a, lift at b
+attribute vec2 aFloor;          // floor half-width, gully size (0 = a river)
+uniform vec4 uRect;
+uniform float uPad;
+varying vec2 vPos;
+flat varying vec4 vEnds, vData;
+flat varying vec2 vFloor;
+void main() {
+  vEnds = aEnds; vData = aData; vFloor = aFloor;
+  vec2 lo = min(aEnds.xy, aEnds.zw) - uPad, hi = max(aEnds.xy, aEnds.zw) + uPad;
+  vPos = mix(lo, hi, position.xy * 0.5 + 0.5);
+  gl_Position = vec4((vPos - uRect.xy) / uRect.zw * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+const CHANNEL_FRAG = /* glsl */ `
+precision highp float;
+uniform float uPad;
+varying vec2 vPos;
+flat varying vec4 vEnds, vData;
+flat varying vec2 vFloor;
+void main() {
+  vec2 ab = vEnds.zw - vEnds.xy;
+  float t = clamp(dot(vPos - vEnds.xy, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+  float d = distance(vPos, vEnds.xy + ab * t);
+  if (d > uPad) discard;
+  float away = max(d - vFloor.x, 0.0) + mix(vData.z, vData.w, t);
+  // Where floors overlap (all away = 0) a river beats a gully, then the nearest centre line wins.
+  gl_FragDepth = clamp((away + 0.01 * vFloor.y + 0.01 * d) / 2.5, 0.0, 1.0);
+  gl_FragColor = vec4(away, mix(vData.x, vData.y, t), 0.0, 1.0);
+}
+`;
+
+// r = height: the channel bed, then talus, a cliff, and the tableland on top.
+const CANYON = /* glsl */ `
+precision highp float;
+uniform sampler2D uChannels, uBroad;
+uniform vec4 uRect;
+uniform vec2 uRange;
+uniform float uWidth, uDepth;
+varying vec2 vUv;
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)),
+    dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+void main() {
+  vec2 p = uRect.xy + vUv * uRect.zw;
+  vec2 c = texture2D(uChannels, vUv).rg;
+  // neighbouring channels sit at slightly different heights: blur the bed so no seam shows
+  float sum = c.g, taps = 1.0;
+  for (int k = 0; k < 16; k++) {
+    float a = float(k) * 0.785398, r = k < 8 ? 0.035 : 0.08;
+    vec2 n = texture2D(uChannels, vUv + r * vec2(cos(a), sin(a)) / uRect.zw).rg;
+    if (n.r < 1.5) { sum += n.g; taps += 1.0; }
+  }
+  c.g = sum / taps;
+  // ragged rims and small bumps, faded out on the river floor so the floor stays flat
+  float rough = (vnoise(p * 9.0) - 0.5) + 0.5 * (vnoise(p * 23.0) - 0.5) + 0.25 * (vnoise(p * 57.0) - 0.5);
+  float away = c.r + 0.3 * uWidth * rough * smoothstep(0.1 * uWidth, 0.7 * uWidth, c.r);
+  float x = away / uWidth;
+  float wall = 0.4 * pow(clamp(x / 0.72, 0.0, 1.0), 1.5) + 0.5 * smoothstep(0.72, 0.84, x)
+    + 0.1 * smoothstep(0.84, 1.6, x);
+  float bed = clamp(0.12 + (c.g - uRange.x) * 0.25 / uRange.y, 0.0, 0.42);
+  float broad = texture2D(uBroad, vUv).r;                    // the smooth shape of the old base
+  float top = 0.12 + uDepth + 0.35 * (broad - 0.3)
+    + 0.012 * (vnoise(p * 6.0 + 7.0) - 0.5) + 0.004 * (vnoise(p * 31.0) - 0.5);
+  float height = mix(bed, top, wall);
+  gl_FragColor = vec4(height, clamp(wall * 2.0 - 1.0, -1.0, 1.0), 0.0, 1.0);
+}
+`;
+
 // Thermal erosion: where the drop to a neighbour exceeds the talus step, move material down.
 // Equal and opposite for each pair of texels, so nothing is created or lost inside the texture.
 const SLIDE = /* glsl */ `
@@ -103,16 +185,24 @@ export class RiverBaker {
       uRect: { value: new THREE.Vector4() }, uRange: { value: new THREE.Vector2() },
     });
     this.slide = material(SLIDE, { uHeight: { value: null }, uStep: { value: 1 } });
+    this.channel = new THREE.ShaderMaterial({
+      vertexShader: CHANNEL_VERT, fragmentShader: CHANNEL_FRAG,
+      uniforms: { uRect: { value: new THREE.Vector4() }, uPad: { value: 0.5 } },
+    });
+    this.canyon = material(CANYON, {
+      uChannels: { value: null }, uBroad: { value: null }, uRect: { value: new THREE.Vector4() },
+      uRange: { value: new THREE.Vector2() }, uWidth: { value: 0.3 }, uDepth: { value: 0.5 },
+    });
     this.floats = renderer.extensions.has('OES_texture_float_linear');
     this.scratch = this._target();
   }
 
-  _target() {
-    return new THREE.WebGLRenderTarget(SIZE, SIZE, {
+  _target(size = SIZE, depth = false) {
+    return new THREE.WebGLRenderTarget(size, size, {
       type: this.floats ? THREE.FloatType : THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
-      depthBuffer: false,
+      depthBuffer: depth,
     });
   }
 
@@ -120,6 +210,63 @@ export class RiverBaker {
     this.quad.material = material;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Cuts canyons around winding channels into the smooth base drawn by _build.
+  _carve(entry, seed, frequency, meander, width, depth) {
+    const pieces = buildCanyons(seed, frequency, meander, width);
+    const ends = new Float32Array(pieces.length * 4), data = new Float32Array(pieces.length * 4);
+    const floors = new Float32Array(pieces.length * 2);
+    let zMin = 1e9, zMax = -1e9;
+    pieces.forEach(({ a, b, floor, level }, i) => {
+      ends.set([a.x, a.y, b.x, b.y], i * 4);
+      data.set([a.z, b.z, a.lift, b.lift], i * 4);
+      floors.set([floor, level], i * 2);
+      if (level === 0 && a.x > 0 && a.y > 0 && a.x < frequency && a.y < frequency) {
+        zMin = Math.min(zMin, a.z);
+        zMax = Math.max(zMax, a.z);
+      }
+    });
+    const boxes = new THREE.InstancedBufferGeometry();
+    boxes.index = this.quad.geometry.index.clone();   // own copies: dispose() frees them
+    boxes.setAttribute('position', this.quad.geometry.getAttribute('position').clone());
+    boxes.setAttribute('aEnds', new THREE.InstancedBufferAttribute(ends, 4));
+    boxes.setAttribute('aData', new THREE.InstancedBufferAttribute(data, 4));
+    boxes.setAttribute('aFloor', new THREE.InstancedBufferAttribute(floors, 2));
+    boxes.instanceCount = pieces.length;
+    const mesh = new THREE.Mesh(boxes, this.channel);
+    mesh.frustumCulled = false;
+    const scene = new THREE.Scene();
+    scene.add(mesh);
+
+    const rect = [-MARGIN, -MARGIN, frequency + 2 * MARGIN, frequency + 2 * MARGIN];
+    const channels = this._target(CANYON_SIZE, true);
+    const out = this._target(CANYON_SIZE);
+    const previous = this.renderer.getRenderTarget();
+    const clear = this.renderer.getClearColor(new THREE.Color());
+    const alpha = this.renderer.getClearAlpha();
+    this.channel.uniforms.uRect.value.set(...rect);
+    this.channel.uniforms.uPad.value = Math.max(0.45, width * 1.8);
+    this.renderer.setRenderTarget(channels);
+    this.renderer.setClearColor(new THREE.Color(2, 0, 0), 1);   // 2 = no channel anywhere near
+    this.renderer.clear();
+    this.renderer.render(scene, this.camera);
+    this.renderer.setClearColor(clear, alpha);
+
+    const u = this.canyon.uniforms;
+    u.uChannels.value = channels.texture;
+    u.uBroad.value = entry.target.texture;
+    u.uRect.value.set(...rect);
+    u.uRange.value.set(zMin, Math.max(zMax - zMin, 0.5));
+    u.uWidth.value = width;
+    u.uDepth.value = depth;
+    this._draw(this.canyon, out);
+    this.renderer.setRenderTarget(previous);
+    boxes.dispose();
+    channels.dispose();
+    entry.target.dispose();
+    entry.target = out;
+    return entry;
   }
 
   _build(seed, frequency, scree) {
@@ -163,10 +310,15 @@ export class RiverBaker {
   /** Call before rendering with these genes. Sets uRiverTex / uRiverRect on `uniforms`. */
   prepare(genes, uniforms) {
     if (Math.round(genes.noiseType) !== RIVER_NOISE_TYPE) return;
-    const key = `${genes.seed}|${genes.frequency}|${genes.scree}`;
+    const key = [genes.seed, genes.frequency, genes.scree, genes.gorge, genes.meander,
+      genes.gorgeWidth].join('|');
     let entry = this.cache.get(key);
     if (!entry) {
       entry = this._build(genes.seed, genes.frequency, genes.scree);
+      if (genes.gorge > 0.001) {
+        entry = this._carve(entry, genes.seed, genes.frequency, genes.meander, genes.gorgeWidth,
+          0.6 * genes.gorge);
+      }
       if (this.cache.size >= CACHE_LIMIT) {
         const [oldKey, old] = this.cache.entries().next().value;
         old.target.dispose();
@@ -186,6 +338,8 @@ export class RiverBaker {
     this.scratch.dispose();
     this.bake.dispose();
     this.slide.dispose();
+    this.channel.dispose();
+    this.canyon.dispose();
     this.quad.geometry.dispose();
   }
 }
