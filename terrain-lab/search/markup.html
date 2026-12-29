@@ -17,6 +17,12 @@
   canvas { touch-action: none; cursor: crosshair; }
   .direction { max-width: 1546px; margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #ffd23c; background: #1c1c1c; }
   figcaption { min-height: 34px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #list { max-width: 1546px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 4px 12px; margin-top: 8px; }
+  .mark { display: flex; gap: 6px; align-items: center; padding: 2px 4px; border-left: 4px solid; }
+  .mark:hover { background: #2a2a2a; }
+  .mark b { min-width: 2.2em; }
+  .mark select, .mark input, .mark button { font: 13px system-ui, sans-serif; padding: 2px 4px; }
+  .mark input { flex: 1; min-width: 60px; background: #1c1c1c; color: #eee; border: 1px solid #555; }
   textarea { width: 100%; max-width: 1546px; font: inherit; background: #1c1c1c; color: #eee; margin-top: 8px; }
 </style>
 </head>
@@ -30,6 +36,7 @@ become the list for extra detail layers. The two pictures may not be at the same
   <button id="bad" aria-pressed="true">Needs work (red)</button>
   <select id="label" aria-label="What the mark is about"></select>
   <button id="undo">Undo mark</button>
+  <label><input type="checkbox" id="names"> Show label names</label>
   <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Height colours</option><option value="h">Heightmap</option></select></label>
   <span id="status"></span>
 </div>
@@ -39,6 +46,7 @@ become the list for extra detail layers. The two pictures may not be at the same
   <figure><figcaption id="madeName">Generated: draw here</figcaption>
     <div><img id="made" alt="Generated terrain"><canvas id="ink" width="768" height="768"></canvas></div></figure>
 </div>
+<div id="list"></div>
 <textarea id="note" rows="3" placeholder="Anything else about this pair"></textarea>
 
 <script type="module">
@@ -63,6 +71,17 @@ const coloured = {};
 $("want").replaceChildren(...WANTED.map((text) => new Option(text)));
 
 const entry = () => (marks[at] ??= { strokes: [], note: "" });
+
+// A to Z, then A0 to A9, B0 to B9 and so on to Z9. An ID stays with its mark, within one pair.
+const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const IDS = [...LETTERS, ...LETTERS.flatMap((l) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => l + n))];
+function freeId(strokes) {
+  const used = new Set(strokes.map((s) => s.id));
+  return IDS.find((id) => !used.has(id)) ?? `M${strokes.length}`;   // past 286 marks on one pair
+}
+for (const e of Object.values(marks)) for (const s of e.strokes ?? []) s.id ??= freeId(e.strokes);
+let over = null;   // the mark under the pointer in the list
+const colourOf = (s) => (s.real ? "#ffd23c" : s.good ? "#3cdc5a" : "#ff463c");
 async function save() {
   const reply = await fetch("marks.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(marks) });
   $("status").textContent = reply.ok ? "saved" : "NOT SAVED";
@@ -82,13 +101,49 @@ function draw() {
     g.font = "16px system-ui";
     for (const s of entry().strokes) {
       if (!!s.real !== real) continue;
-      g.strokeStyle = g.fillStyle = real ? "#ffd23c" : s.good ? "#3cdc5a" : "#ff463c";
+      g.strokeStyle = g.fillStyle = s === over ? "#35d6ff" : colourOf(s);
+      g.lineWidth = s === over ? 9 : 4;
       g.beginPath();
       s.points.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x * 768, y * 768));
       g.stroke();
-      g.fillText(s.label, s.points[0][0] * 768 + 6, s.points[0][1] * 768 - 6);
+      const text = $("names").checked ? `${s.id} ${s.label}` : s.id;
+      const x = s.points[0][0] * 768 + 6, y = Math.max(16, s.points[0][1] * 768 - 6);
+      g.lineWidth = 3;
+      g.strokeStyle = "#000";
+      g.strokeText(text, x, y);
+      g.fillText(text, x, y);
     }
   }
+}
+
+// One row per mark: change what it says, add a few words, or delete it.
+function list() {
+  const rows = entry().strokes.map((s) => {
+    const row = document.createElement("div");
+    row.className = "mark";
+    row.style.borderColor = colourOf(s);
+    const id = document.createElement("b");
+    id.textContent = s.id;
+    const what = document.createElement("select");
+    what.setAttribute("aria-label", `Label of mark ${s.id}`);
+    const options = s.real ? WANTED : LABELS[s.good ? "good" : "bad"];
+    what.replaceChildren(...[...new Set([...options, s.label])].map((text) => new Option(text)));
+    what.value = s.label;
+    what.onchange = () => { s.label = what.value; draw(); save(); };
+    const text = document.createElement("input");
+    text.value = s.text ?? "";
+    text.placeholder = "note";
+    text.setAttribute("aria-label", `Note on mark ${s.id}`);
+    text.onchange = () => { s.text = text.value; save(); };
+    const remove = document.createElement("button");
+    remove.textContent = "Delete";
+    remove.onclick = () => { entry().strokes.splice(entry().strokes.indexOf(s), 1); over = null; draw(); list(); save(); };
+    row.append(id, what, text, remove);
+    row.onpointerenter = () => { over = s; draw(); };
+    row.onpointerleave = () => { over = null; draw(); };
+    return row;
+  });
+  $("list").replaceChildren(...rows);
 }
 
 async function pixels(url) {
@@ -133,7 +188,9 @@ function show() {
   $("madeName").textContent = `Generated (${p.preset}): draw here`;
   $("note").value = entry().note;
   $("status").textContent = "";
+  over = null;
   draw();
+  list();
 }
 function move(step) { at = Math.min(pairs.length - 1, Math.max(0, at + step)); show(); }
 
@@ -147,6 +204,7 @@ for (const [id, real] of [["ink", false], ["realInk", true]]) {
     $(id).setPointerCapture(e.pointerId);
     stroke = real ? { real, good: true, label: $("want").value, points: [point(e)] }
       : { good, label: $("label").value, points: [point(e)] };
+    stroke.id = freeId(entry().strokes);
     entry().strokes.push(stroke);
   });
   $(id).addEventListener("pointermove", (e) => { if (stroke) { stroke.points.push(point(e)); draw(); } });
@@ -155,12 +213,14 @@ for (const [id, real] of [["ink", false], ["realInk", true]]) {
     if (stroke.points.length === 1) stroke.points.push(stroke.points[0]);   // a click leaves a dot
     stroke = null;
     draw();
+    list();
     save();
   });
 }
 $("good").onclick = () => setVerdict(true);
 $("bad").onclick = () => setVerdict(false);
-$("undo").onclick = () => { entry().strokes.pop(); draw(); save(); };
+$("undo").onclick = () => { entry().strokes.pop(); draw(); list(); save(); };
+$("names").onchange = draw;
 $("view").onchange = show;
 $("back").onclick = () => move(-1);
 $("next").onclick = () => move(1);

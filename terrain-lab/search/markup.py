@@ -88,17 +88,22 @@ def summary(pairs: list, marks: dict) -> list[str]:
     """Report lines. marks maps pair number to {"strokes": [...], "note": str}."""
     counts = collections.Counter()
     notes = []
+    written = []
     for key, entry in sorted(marks.items(), key=lambda item: int(item[0])):
         preset = pairs[int(key)]["preset"]
         for stroke in entry.get("strokes", []):
             verdict = "wanted" if stroke.get("real") else "good" if stroke["good"] else "bad"
             counts[(preset, verdict, stroke["label"])] += 1
+            if stroke.get("text", "").strip():
+                written.append(f"- Pair {int(key) + 1} mark {stroke.get('id', '?')} "
+                               f"({preset}, {stroke['label']}): {stroke['text'].strip()}")
         if entry.get("note", "").strip():
             notes.append(f"- Pair {int(key) + 1} ({preset}): {entry['note'].strip()}")
     lines = ["# Marks", "", "| Preset | Verdict | Label | Marks |", "|---|---|---|---|"]
     lines += [f"| {preset} | {verdict} | {label} | {count} |"
               for (preset, verdict, label), count in counts.most_common()]
-    return lines + ["", "## Notes", ""] + (notes or ["None."])
+    lines += ["", "## Notes", ""] + (notes or ["None."])
+    return lines + (["", "## Notes on single marks", ""] + written if written else [])
 
 
 def report(name: str = "rivers") -> None:
@@ -119,7 +124,8 @@ def report(name: str = "rivers") -> None:
                 points = [(x * SIZE, y * SIZE) for x, y in stroke["points"]]
                 colour = (255, 210, 60) if real else (60, 220, 90) if stroke["good"] else (255, 70, 60)
                 draw.line(points, fill=colour, width=4, joint="curve")
-                draw.text((points[0][0] + 4, points[0][1] + 4), stroke["label"], fill=colour)
+                name = f"{stroke.get('id', '')} {stroke['label']}".strip()
+                draw.text((points[0][0] + 4, points[0][1] + 4), name, fill=colour)
             image.save(out / f"pair_{int(key) + 1}{'_real' if real else ''}.png")
     text = "\n".join(summary(pairs, marks)) + "\n"
     (out / "marks.md").write_text(text, encoding="utf-8")
