@@ -4,9 +4,9 @@
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
-**Last updated:** 2026-12-28
-**Now:** WP9 shapes are reworked and ready for the owner to mark. Owner is marking up River Valleys.
-**Next:** turn the owner's marks into a fix list.
+**Last updated:** 2026-12-29
+**Now:** the owner has marked the WP9 pairs; see the fix list below.
+**Next:** drainage first (mesa and canyon), after the owner agrees.
 
 `[x]` done, `[ ]` to do.
 
@@ -73,8 +73,8 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
 - [x] Draw on generated terrain: `python -m search.markup serve`, then http://127.0.0.1:8766
 - [ ] Owner marks the River Valleys pairs
-- [ ] Owner marks the WP9 pairs (`python -m search.markup serve wp9`)
-- [ ] Turn the marks into a fix list
+- [x] Owner marks the WP9 pairs (`python -m search.markup serve wp9`)
+- [x] Turn the marks into a fix list
 
 ## Owner's observations (not yet in the plan)
 
@@ -98,3 +98,14 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
   and one scarp side; rock-type patterns (smooth slabs, grid fractures, blocky stepped cliffs, talus
   aprons with sizes sorted downslope).
 - The mark-up page now takes marks on the real picture (yellow) and has a height-colour view.
+
+### Fix list from the WP9 marks (2026-12-29)
+
+1. Drainage (all shapes; worst in mesa and canyon): branching gullies that feed a main river with a flat
+   floor. Now gullies stop at a point or a round hollow. The owner likes the canyon style of
+   `prototypes/dendry/` for this.
+2. Direction (canyon, fault, dune, lopsided): ridges and valleys run mostly one way in the real tiles.
+3. Ridges and surfaces: sharper, steeper toward the crest, rugged tops, boulders and mounds. Mesa tops
+   are perfectly flat; canyon has some cone-like peaks.
+4. Dunes: crests too smooth; more than one kind of dune field is needed.
+5. Liked: some canyon valleys, the fault scarp's slopes, some lopsided ridges.
