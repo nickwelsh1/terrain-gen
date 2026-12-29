@@ -30,6 +30,7 @@ SETS = {
     "rivers": [("River Valleys", ["alpine", "mountains", "rounded_mountains", "foothills"], 8)],
     # the same tiles and seeds as the first six pairs of wp9
     "drain": [("Canyon Lands", ["canyon"], 3), ("Mesa Country", ["mesa"], 3)],
+    "drain2": [("Canyon Lands", ["canyon"], 3), ("Mesa Country", ["mesa"], 3)],   # after fine gullies
     "wp9": [("Canyon Lands", ["canyon"], 3), ("Mesa Country", ["mesa"], 3),
             ("Fault Blocks", ["cliffs", "escarpment"], 3), ("Lopsided Ridges", ["escarpment"], 2),
             ("Dune Sea", ["dune_field"], 3)],

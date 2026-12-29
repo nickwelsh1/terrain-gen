@@ -118,3 +118,19 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
   The previous presets are in commit d7fca0a. The owner's eye decides which to keep.
 - Mark-up page: marks have IDs and editable labels; a middle-half (5 km) zoom. 40 km needs new downloads
   and a way to pan and zoom out in the generator.
+
+## Fine gullies in canyon mode (2026-12-30)
+
+From the owner's `drain` marks (Canyon Lands, Mesa Country).
+
+- `app/src/hybrid/erode.js`: water-flow gullies on the baked 1024 texture, run once per map in
+  JavaScript. Every gully joins a larger one. River floors are left alone.
+- Canyon baker: rock layers baked in before the gullies (so gullies cross the steps), bumps at
+  three small sizes, bars along the river floor in place of terrace lines across it, two ledges
+  in the cliff, irregular and rounded side-gully notches. Phacelle filter off in both presets.
+- Cost: a new canyon map now takes about 1.3 s (was 0.25 s). Canyon mode is still not exportable.
+- wp9 score (lower is better) is slightly worse: Canyon Lands 0.96 -> 1.03, Mesa 1.25 -> 1.34.
+  The owner's eye decides here.
+- New mark-up set `drain2`: same tiles and seeds as `drain`. Not yet marked.
+- Still open: small kinks in river banks; stepped or undercut banks are only partly done
+  (a heightmap cannot undercut).

@@ -15,12 +15,12 @@ export const PRESETS = {
   'Canyon Lands': preset({
     noiseType: 6, frequency: 2.14, octaves: 4, persistence: 0.2, gorge: 1.0, meander: 0.8, gorgeWidth: 0.34,
     terraces: 0.404, terraceSteps: 9.455,
-    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.04,
+    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.0,
   }),
   'Mesa Country': preset({
     noiseType: 6, frequency: 3.0, octaves: 4, persistence: 0.2, gorge: 0.8, meander: 1.0, gorgeWidth: 0.2,
     terraces: 0.25, terraceSteps: 8,
-    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.03,
+    erosionMode: 1, erosionScale: 0.11, erosionOctaves: 3, erosionGain: 0.5, erosionLacunarity: 2.0, erosionDetail: 1.0, erosionGullyWeight: 0.45, erosionStrength: 0.0,
   }),
   'Fault Blocks': preset({
     noiseType: 6, frequency: 3.0, octaves: 5, persistence: 0.45, warpIntensity: 0.03, faults: 1.0, faultSize: 1.3,

@@ -2,12 +2,14 @@
 // lets loose rock slide on it. The main shader then only reads the texture.
 // Textures belong to one WebGL context, so each renderer owns a baker.
 import * as THREE from 'three';
+import { erode } from './erode.js';
 import { buildCanyons, buildRivers, MARGIN } from './rivers.js';
 
 export const RIVER_NOISE_TYPE = 6;
 const SIZE = 512;
 const SLIDE_PASSES = 160;
 const CANYON_SIZE = 1024;
+const CANYON_MARGIN = 0.15;   // small, so the baked texels are close to one per pixel of the picture
 const CACHE_LIMIT = 24;
 
 const VERT = /* glsl */ `
@@ -101,17 +103,18 @@ void main() {
   float away = max(d - vFloor.x, 0.0) + mix(vData.z, vData.w, t);
   // Where floors overlap (all away = 0) a river beats a gully, then the nearest centre line wins.
   gl_FragDepth = clamp((away + 0.01 * vFloor.y + 0.01 * d) / 2.5, 0.0, 1.0);
-  gl_FragColor = vec4(away, mix(vData.x, vData.y, t), 0.0, 1.0);
+  gl_FragColor = vec4(away, mix(vData.x, vData.y, t), d, 1.0);
 }
 `;
 
-// r = height: the channel bed, then talus, a cliff, and the tableland on top.
+// r = height: the channel bed, then talus, a ledged cliff, and the tableland on top.
+// g = -1 on the floor to +1 on top, b = distance from the channel's centre line.
 const CANYON = /* glsl */ `
 precision highp float;
 uniform sampler2D uChannels, uBroad;
-uniform vec4 uRect;
+uniform vec4 uRect, uBroadRect;
 uniform vec2 uRange;
-uniform float uWidth, uDepth;
+uniform float uWidth, uDepth, uTerraces, uSteps;
 varying vec2 vUv;
 
 float vnoise(vec2 p) {
@@ -124,11 +127,26 @@ float vnoise(vec2 p) {
 
 void main() {
   vec2 p = uRect.xy + vUv * uRect.zw;
-  vec2 c = texture2D(uChannels, vUv).rg;
-  // neighbouring channels sit at slightly different heights: blur the bed so no seam shows
+  vec3 c = texture2D(uChannels, vUv).rgb;
+  // Side gullies taper in straight lines. Away from the floor, wander where the channels are
+  // looked up and round the result, so their notches come out irregular.
+  float loose = smoothstep(0.15 * uWidth, 0.6 * uWidth, c.r);
+  vec2 wander = vec2(vnoise(p * 8.0 + 13.0) + 0.5 * vnoise(p * 21.0 + 5.0),
+    vnoise(p * 8.0 + 71.0) + 0.5 * vnoise(p * 21.0 + 29.0)) - 0.75;
+  vec2 look = vUv + 0.11 * loose * wander / uRect.zw;
+  vec3 moved = texture2D(uChannels, look).rgb;
+  float near = moved.r;
+  for (int k = 0; k < 12; k++) {
+    float a = float(k) * 2.399963, r = 0.07 * sqrt((float(k) + 0.5) / 12.0);
+    near += min(texture2D(uChannels, look + r * vec2(cos(a), sin(a)) / uRect.zw).r, 2.0 * uWidth);
+  }
+  c.r = mix(c.r, near / 13.0, loose);
+  // Neighbouring channels sit at different heights: blur the bed, more the further up the
+  // wall, so that where two of them meet there is no sharp facet.
+  float reach = uWidth * (0.12 + 0.9 * smoothstep(0.0, 1.0, c.r / uWidth));
   float sum = c.g, taps = 1.0;
-  for (int k = 0; k < 16; k++) {
-    float a = float(k) * 0.785398, r = k < 8 ? 0.035 : 0.08;
+  for (int k = 0; k < 40; k++) {
+    float a = float(k) * 2.399963, r = reach * sqrt((float(k) + 0.5) / 40.0);
     vec2 n = texture2D(uChannels, vUv + r * vec2(cos(a), sin(a)) / uRect.zw).rg;
     if (n.r < 1.5) { sum += n.g; taps += 1.0; }
   }
@@ -137,14 +155,32 @@ void main() {
   float rough = (vnoise(p * 9.0) - 0.5) + 0.5 * (vnoise(p * 23.0) - 0.5) + 0.25 * (vnoise(p * 57.0) - 0.5);
   float away = c.r + 0.3 * uWidth * rough * smoothstep(0.1 * uWidth, 0.7 * uWidth, c.r);
   float x = away / uWidth;
-  float wall = 0.4 * pow(clamp(x / 0.72, 0.0, 1.0), 1.5) + 0.5 * smoothstep(0.72, 0.84, x)
-    + 0.1 * smoothstep(0.84, 1.6, x);
+  float wall = 0.4 * pow(clamp(x / 0.72, 0.0, 1.0), 1.5) + 0.3 * smoothstep(0.72, 0.8, x)
+    + 0.2 * smoothstep(0.9, 0.98, x) + 0.1 * smoothstep(0.98, 1.7, x);
   float bed = clamp(0.12 + (c.g - uRange.x) * 0.25 / uRange.y, 0.0, 0.42);
-  float broad = texture2D(uBroad, vUv).r;                    // the smooth shape of the old base
+  // the smooth shape of the old base, blurred: its creases would show as sharp facets on top
+  vec2 at = (p - uBroadRect.xy) * uBroadRect.zw;
+  float broad = 0.0;
+  for (int k = 0; k < 25; k++) broad += texture2D(uBroad, at + vec2(k % 5 - 2, k / 5 - 2) * 0.09 * uBroadRect.zw).r;
+  broad /= 25.0;
   float top = 0.12 + uDepth + 0.35 * (broad - 0.3)
     + 0.012 * (vnoise(p * 6.0 + 7.0) - 0.5) + 0.004 * (vnoise(p * 31.0) - 0.5);
   float height = mix(bed, top, wall);
-  gl_FragColor = vec4(height, clamp(wall * 2.0 - 1.0, -1.0, 1.0), 0.0, 1.0);
+  // bumps and mounds at a few small sizes; they also give the gullies somewhere to start
+  float land = smoothstep(0.02, 0.15, wall);
+  // rougher in some places than others
+  float rugged = 0.25 + 1.5 * smoothstep(0.25, 0.75, vnoise(p * 2.5 + 19.0));
+  height += land * rugged * (0.006 * (vnoise(p * 14.0 + 11.0) - 0.5) + 0.0025 * (vnoise(p * 37.0) - 0.5)
+    + 0.0008 * (vnoise(p * 90.0) - 0.5));
+  // rock layers, steps of uneven height, cut here so that gullies can run down across them
+  float t = height * uSteps + 0.5 * (vnoise(vec2(height * uSteps * 0.6, 3.7)) - 0.5) + 0.25 * (vnoise(p * 4.0) - 0.5);
+  float stepped = floor(t) + smoothstep(0.25, 0.75, fract(t));
+  height += (stepped - t) / uSteps * uTerraces * 0.6 * land;
+  // river floor: low bars running along the flow, so lines follow the river and not across it
+  float floorMask = 1.0 - smoothstep(0.0, 0.12, x);
+  float bars = vnoise(vec2(c.b / uWidth * 22.0 + 1.5 * vnoise(p * 3.0), 0.5));
+  height += floorMask * 0.004 * (bars - 0.5);
+  gl_FragColor = vec4(height, clamp(wall * 2.0 - 1.0, -1.0, 1.0), c.b, 1.0);
 }
 `;
 
@@ -192,6 +228,7 @@ export class RiverBaker {
     this.canyon = material(CANYON, {
       uChannels: { value: null }, uBroad: { value: null }, uRect: { value: new THREE.Vector4() },
       uRange: { value: new THREE.Vector2() }, uWidth: { value: 0.3 }, uDepth: { value: 0.5 },
+      uBroadRect: { value: new THREE.Vector4() }, uTerraces: { value: 0 }, uSteps: { value: 10 },
     });
     this.floats = renderer.extensions.has('OES_texture_float_linear');
     this.scratch = this._target();
@@ -213,7 +250,7 @@ export class RiverBaker {
   }
 
   // Cuts canyons around winding channels into the smooth base drawn by _build.
-  _carve(entry, seed, frequency, meander, width, depth) {
+  _carve(entry, { seed, frequency, meander, gorge, gorgeWidth: width, terraces, terraceSteps }) {
     const pieces = buildCanyons(seed, frequency, meander, width);
     const ends = new Float32Array(pieces.length * 4), data = new Float32Array(pieces.length * 4);
     const floors = new Float32Array(pieces.length * 2);
@@ -239,7 +276,8 @@ export class RiverBaker {
     const scene = new THREE.Scene();
     scene.add(mesh);
 
-    const rect = [-MARGIN, -MARGIN, frequency + 2 * MARGIN, frequency + 2 * MARGIN];
+    const extent = frequency + 2 * CANYON_MARGIN;
+    const rect = [-CANYON_MARGIN, -CANYON_MARGIN, extent, extent];
     const channels = this._target(CANYON_SIZE, true);
     const out = this._target(CANYON_SIZE);
     const previous = this.renderer.getRenderTarget();
@@ -259,14 +297,41 @@ export class RiverBaker {
     u.uRect.value.set(...rect);
     u.uRange.value.set(zMin, Math.max(zMax - zMin, 0.5));
     u.uWidth.value = width;
-    u.uDepth.value = depth;
+    u.uDepth.value = 0.6 * gorge;
+    u.uBroadRect.value.set(entry.rect[0], entry.rect[1], entry.rect[2], entry.rect[3]);
+    u.uTerraces.value = terraces;
+    u.uSteps.value = terraceSteps;
     this._draw(this.canyon, out);
+    const texture = this._erode(out);
     this.renderer.setRenderTarget(previous);
     boxes.dispose();
     channels.dispose();
+    out.dispose();
     entry.target.dispose();
-    entry.target = out;
+    entry.target = { texture, dispose: () => texture.dispose() };
+    entry.rect = [-CANYON_MARGIN, -CANYON_MARGIN, 1 / extent, 1 / extent];
     return entry;
+  }
+
+  // Reads the canyon back, lets water cut gullies into it, and returns it as a new texture.
+  _erode(target) {
+    const n = CANYON_SIZE, half = !this.floats;
+    const pixels = half ? new Uint16Array(n * n * 4) : new Float32Array(n * n * 4);
+    this.renderer.readRenderTargetPixels(target, 0, 0, n, n, pixels);
+    const values = half ? Float32Array.from(pixels, THREE.DataUtils.fromHalfFloat) : pixels;
+    const height = new Float32Array(n * n), keep = new Float32Array(n * n);
+    for (let i = 0; i < n * n; i++) {
+      height[i] = values[4 * i];
+      keep[i] = Math.min(Math.max((-values[4 * i + 1] - 0.85) / 0.13, 0), 1);   // the river floor
+    }
+    erode(height, keep, n);
+    for (let i = 0; i < n * n; i++) values[4 * i] = height[i];
+    const data = half ? Uint16Array.from(values, THREE.DataUtils.toHalfFloat) : values;
+    const texture = new THREE.DataTexture(data, n, n, THREE.RGBAFormat,
+      half ? THREE.HalfFloatType : THREE.FloatType);
+    texture.minFilter = texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
   }
 
   _build(seed, frequency, scree) {
@@ -311,13 +376,12 @@ export class RiverBaker {
   prepare(genes, uniforms) {
     if (Math.round(genes.noiseType) !== RIVER_NOISE_TYPE) return;
     const key = [genes.seed, genes.frequency, genes.scree, genes.gorge, genes.meander,
-      genes.gorgeWidth].join('|');
+      genes.gorgeWidth, genes.terraces, genes.terraceSteps].join('|');
     let entry = this.cache.get(key);
     if (!entry) {
       entry = this._build(genes.seed, genes.frequency, genes.scree);
       if (genes.gorge > 0.001) {
-        entry = this._carve(entry, genes.seed, genes.frequency, genes.meander, genes.gorgeWidth,
-          0.6 * genes.gorge);
+        entry = this._carve(entry, genes);
       }
       if (this.cache.size >= CACHE_LIMIT) {
         const [oldKey, old] = this.cache.entries().next().value;
@@ -328,6 +392,7 @@ export class RiverBaker {
       this.cache.delete(key);   // most recently used goes last
     }
     this.cache.set(key, entry);
+    if (genes.gorge > 0.001) uniforms.uTerraces.value = 0;   // canyon layers are already baked in
     uniforms.uRiverTex.value = entry.target.texture;
     uniforms.uRiverRect.value = entry.rect;
   }
