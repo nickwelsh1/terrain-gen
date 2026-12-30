@@ -12,8 +12,16 @@
   button[aria-pressed="true"] { border-color: #fff; background: #444; }
   .views { display: flex; flex-wrap: wrap; gap: 10px; }
   figure { margin: 0; flex: 1 1 320px; max-width: 768px; }
-  figure div { position: relative; aspect-ratio: 1; overflow: hidden; }
-  .close img, .close canvas { transform: scale(2); }
+  figure .pane { position: relative; aspect-ratio: 1; overflow: hidden; }
+  .pane > img { transform-origin: 0 0; }
+  .pane.sharp > img { image-rendering: pixelated; }
+  .map { position: absolute; right: 8px; bottom: 8px; width: 22%; aspect-ratio: 1; border: 1px solid #fff; background: #000; cursor: pointer; }
+  .map[hidden] { display: none; }
+  .map img { width: 100%; height: 100%; display: block; }
+  .map i { position: absolute; box-sizing: border-box; border: 2px solid #35d6ff; pointer-events: none; }
+  body.space canvas { cursor: grab; }
+  canvas.moving { cursor: grabbing !important; }
+  .hint { color: #999; margin: 6px 0; }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { touch-action: none; cursor: crosshair; }
   .direction { max-width: 1546px; margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #ffd23c; background: #1c1c1c; }
@@ -37,17 +45,19 @@ become the list for extra detail layers. The two pictures may not be at the same
   <button id="bad" aria-pressed="true">Needs work (red)</button>
   <select id="label" aria-label="What the mark is about"></select>
   <button id="undo">Undo mark</button>
-  <label>Area <select id="zoom"><option value="1">Whole picture</option><option value="2">Middle half (5 km of 10)</option></select></label>
+  <span><button id="out" aria-label="Zoom out">−</button> <span id="level">100%</span> <button id="in" aria-label="Zoom in">+</button> <button id="fit">Whole picture</button></span>
+  <label><input type="checkbox" id="link" checked> Zoom both together</label>
   <label><input type="checkbox" id="names"> Show label names</label>
   <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Height colours</option><option value="h">Heightmap</option></select></label>
   <span id="status"></span>
 </div>
 <div class="views">
   <figure><figcaption><span id="realName">Real</span> <label>I like this (yellow) <select id="want"></select></label></figcaption>
-    <div><img id="real" alt="Real terrain"><canvas id="realInk" width="768" height="768"></canvas></div></figure>
+    <div class="pane"><img id="real" alt="Real terrain"><canvas id="realInk"></canvas><div class="map" hidden><img alt=""><i></i></div></div></figure>
   <figure><figcaption id="madeName">Generated: draw here</figcaption>
-    <div><img id="made" alt="Generated terrain"><canvas id="ink" width="768" height="768"></canvas></div></figure>
+    <div class="pane"><img id="made" alt="Generated terrain"><canvas id="ink"></canvas><div class="map" hidden><img alt=""><i></i></div></div></figure>
 </div>
+<p class="hint">Mouse wheel: zoom at the pointer. Drag with the right or middle button, or hold Space and drag: move. Drag normally: draw. Press 0 for the whole picture. Click the small map to jump.</p>
 <div id="list"></div>
 <textarea id="note" rows="3" placeholder="Anything else about this pair"></textarea>
 
@@ -94,28 +104,79 @@ function setVerdict(value) {
   $("bad").setAttribute("aria-pressed", !value);
   $("label").replaceChildren(...LABELS[value ? "good" : "bad"].map((text) => new Option(text)));
 }
+// What each picture shows: zoom factor, and the point of the picture in the middle (0 to 1).
+const PANES = [["ink", false, "made"], ["realInk", true, "real"]];
+const MAX_ZOOM = 12;
+const views = { ink: { z: 1, x: 0.5, y: 0.5 }, realInk: { z: 1, x: 0.5, y: 0.5 } };
+let last = "ink";   // the picture the pointer was on, for the buttons
+
+// Marks are drawn in screen pixels, so lines and letters stay the same size at any zoom.
 function draw() {
-  for (const [id, real] of [["ink", false], ["realInk", true]]) {
-    const g = $(id).getContext("2d");
-    g.clearRect(0, 0, 768, 768);
-    g.lineWidth = 4;
+  for (const [id, real] of PANES) {
+    const c = $(id), g = c.getContext("2d"), v = views[id], scale = window.devicePixelRatio || 1;
+    const size = c.width / scale;
+    const sx = (x) => ((x - v.x) * v.z + 0.5) * size, sy = (y) => ((y - v.y) * v.z + 0.5) * size;
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.clearRect(0, 0, size, size);
     g.lineJoin = g.lineCap = "round";
     g.font = "16px system-ui";
     for (const s of entry().strokes) {
       if (!!s.real !== real) continue;
       g.strokeStyle = g.fillStyle = s === over ? "#35d6ff" : colourOf(s);
-      g.lineWidth = s === over ? 9 : 4;
+      g.lineWidth = s === over ? 7 : 3;
       g.beginPath();
-      s.points.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x * 768, y * 768));
+      s.points.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](sx(x), sy(y)));
       g.stroke();
       const text = $("names").checked ? `${s.id} ${s.label}` : s.id;
-      const x = s.points[0][0] * 768 + 6, y = Math.max(16, s.points[0][1] * 768 - 6);
+      const x = sx(s.points[0][0]) + 6, y = Math.max(16, sy(s.points[0][1]) - 6);
       g.lineWidth = 3;
       g.strokeStyle = "#000";
       g.strokeText(text, x, y);
       g.fillText(text, x, y);
     }
   }
+}
+
+// Moves the pictures and their small maps to match `views`, then redraws the marks.
+function frame() {
+  for (const [id, , name] of PANES) {
+    const v = views[id], pane = $(id).parentElement, map = pane.querySelector(".map");
+    v.z = Math.min(MAX_ZOOM, Math.max(1, v.z));
+    const half = 0.5 / v.z;
+    v.x = Math.min(1 - half, Math.max(half, v.x));
+    v.y = Math.min(1 - half, Math.max(half, v.y));
+    $(name).style.transform = `translate(${(0.5 - v.x * v.z) * 100}%, ${(0.5 - v.y * v.z) * 100}%) scale(${v.z})`;
+    pane.classList.toggle("sharp", pane.clientWidth * v.z > ($(name).naturalWidth || 1024) * 1.5);
+    map.hidden = v.z <= 1.001;
+    const box = map.querySelector("i").style;
+    box.left = `${(v.x - half) * 100}%`;
+    box.top = `${(v.y - half) * 100}%`;
+    box.width = box.height = `${2 * half * 100}%`;
+  }
+  $("level").textContent = `${Math.round(views[last].z * 100)}%`;
+  draw();
+}
+
+// Copies one picture's view to the other when they are linked.
+function follow(id) {
+  last = id;
+  if ($("link").checked) for (const [other] of PANES) Object.assign(views[other], views[id]);
+  frame();
+}
+
+// Zooms so the picture point under (u, v), given as 0 to 1 across the pane, stays put.
+function zoom(id, factor, u = 0.5, v = 0.5) {
+  const view = views[id];
+  const x = (u - 0.5) / view.z + view.x, y = (v - 0.5) / view.z + view.y;
+  view.z = Math.min(MAX_ZOOM, Math.max(1, view.z * factor));
+  view.x = x - (u - 0.5) / view.z;
+  view.y = y - (v - 0.5) / view.z;
+  follow(id);
+}
+
+function fit() {
+  for (const view of Object.values(views)) Object.assign(view, { z: 1, x: 0.5, y: 0.5 });
+  frame();
 }
 
 // One row per mark: change what it says, add a few words, or delete it.
@@ -178,7 +239,9 @@ async function picture(id, name) {
   const view = $("view").value, wanted = `${name}_${view}`;
   $(id).dataset.wanted = wanted;
   const url = view === "c" ? await (coloured[name] ??= colours(name)) : `img/${wanted}.png`;
-  if ($(id).dataset.wanted === wanted) $(id).src = url;   // the pair may have changed meanwhile
+  if ($(id).dataset.wanted !== wanted) return;   // the pair may have changed meanwhile
+  $(id).src = url;
+  $(id).parentElement.querySelector(".map img").src = url;
 }
 
 function show() {
@@ -194,37 +257,103 @@ function show() {
   draw();
   list();
 }
-function move(step) { at = Math.min(pairs.length - 1, Math.max(0, at + step)); show(); }
+function move(step) { at = Math.min(pairs.length - 1, Math.max(0, at + step)); show(); fit(); }
 
-const point = (e) => {
+// where the pointer is across the pane, 0 to 1
+const across = (e) => {
   const box = e.currentTarget.getBoundingClientRect();
-  return [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height]
-    .map((v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000);
+  return [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
 };
-for (const [id, real] of [["ink", false], ["realInk", true]]) {
-  $(id).addEventListener("pointerdown", (e) => {
-    $(id).setPointerCapture(e.pointerId);
+// the same, as a point of the picture
+const point = (e) => {
+  const [u, v] = across(e), view = views[e.currentTarget.id];
+  return [(u - 0.5) / view.z + view.x, (v - 0.5) / view.z + view.y]
+    .map((n) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000);
+};
+let space = false, grab = null;
+for (const [id, real] of PANES) {
+  const canvas = $(id), map = canvas.parentElement.querySelector(".map");
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (stroke || grab) return;
+    canvas.setPointerCapture(e.pointerId);
+    last = id;
+    if (e.button !== 0 || space) {
+      grab = [e.clientX, e.clientY];
+      canvas.classList.add("moving");
+      return;
+    }
     stroke = real ? { real, good: true, label: $("want").value, points: [point(e)] }
       : { good, label: $("label").value, points: [point(e)] };
     stroke.id = freeId(entry().strokes);
     entry().strokes.push(stroke);
   });
-  $(id).addEventListener("pointermove", (e) => { if (stroke) { stroke.points.push(point(e)); draw(); } });
-  $(id).addEventListener("pointerup", () => {
+  canvas.addEventListener("pointermove", (e) => {
+    if (grab) {
+      const view = views[id], width = canvas.clientWidth * view.z;
+      view.x -= (e.clientX - grab[0]) / width;
+      view.y -= (e.clientY - grab[1]) / width;
+      grab = [e.clientX, e.clientY];
+      follow(id);
+    } else if (stroke) {
+      stroke.points.push(point(e));
+      draw();
+    }
+  });
+  const end = () => {
+    canvas.classList.remove("moving");
+    grab = null;
     if (!stroke) return;
     if (stroke.points.length === 1) stroke.points.push(stroke.points[0]);   // a click leaves a dot
     stroke = null;
     draw();
     list();
     save();
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    zoom(id, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), ...across(e));
+  }, { passive: false });
+  map.addEventListener("pointerdown", (e) => {
+    const [x, y] = across(e);
+    Object.assign(views[id], { x, y });
+    follow(id);
   });
+  new ResizeObserver(() => {
+    const scale = window.devicePixelRatio || 1;
+    canvas.width = canvas.height = Math.round(canvas.parentElement.clientWidth * scale);
+    frame();
+  }).observe(canvas.parentElement);
 }
+const typing = (e) => e.target.matches("input:not([type=checkbox]), textarea, select");
+addEventListener("keydown", (e) => {
+  if (typing(e)) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    space = true;
+    document.body.classList.add("space");
+  } else if (e.key === "0") fit();
+  else if (e.key === "+" || e.key === "=") zoom(last, 1.5);
+  else if (e.key === "-") zoom(last, 1 / 1.5);
+});
+const release = () => { space = false; document.body.classList.remove("space"); };
+addEventListener("keyup", (e) => {
+  if (e.code !== "Space") return;
+  if (!typing(e)) e.preventDefault();   // or a focused button would be pressed
+  release();
+});
+addEventListener("blur", release);
+$("in").onclick = () => zoom(last, 1.5);
+$("out").onclick = () => zoom(last, 1 / 1.5);
+$("fit").onclick = fit;
+$("link").onchange = () => follow(last);
 $("good").onclick = () => setVerdict(true);
 $("bad").onclick = () => setVerdict(false);
 $("undo").onclick = () => { entry().strokes.pop(); draw(); list(); save(); };
 $("names").onchange = draw;
-// pointer positions are read from the scaled canvas, so marks land in the right place when zoomed
-$("zoom").onchange = () => document.querySelector(".views").classList.toggle("close", $("zoom").value === "2");
 $("view").onchange = show;
 $("back").onclick = () => move(-1);
 $("next").onclick = () => move(1);

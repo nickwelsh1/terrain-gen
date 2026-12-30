@@ -134,3 +134,10 @@ From the owner's `drain` marks (Canyon Lands, Mesa Country).
 - New mark-up set `drain2`: same tiles and seeds as `drain`. Not yet marked.
 - Still open: small kinks in river banks; stepped or undercut banks are only partly done
   (a heightmap cannot undercut).
+
+## Mark-up page zoom (2026-12-30)
+
+- Wheel zoom at the pointer up to 12x, pan with right or middle drag or Space and drag, linked or
+  separate pictures, overview map, 0 for the whole picture. Replaces the fixed middle-half view.
+- Next, proposed to the owner: fair canyon pairs (river canyons with visible rivers, plus a dry
+  canyon preset), then detail-level steps, then a terrain library with tags.
