@@ -132,7 +132,9 @@ main {
     color: var(--text);
     font-weight: 500;
     letter-spacing: 0.3px;
-    overflow-wrap: break-word;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .card .meta {
@@ -140,6 +142,7 @@ main {
     flex-wrap: wrap;
     gap: 6px;
     font-size: 0.65rem;
+    min-width: 0;
 }
 
 .card .meta .noise-type {
@@ -148,7 +151,9 @@ main {
     padding: 2px 6px;
     border-radius: 4px;
     max-width: 100%;
-    overflow-wrap: break-word;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .card .meta .family {
@@ -198,13 +203,16 @@ main {
     color: var(--text-muted);
     line-height: 1.4;
     flex: 1 1 auto;
-    overflow-wrap: break-word;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .card .tags {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+    min-width: 0;
 }
 
 .card .tags span {
@@ -213,6 +221,9 @@ main {
     border: 1px solid var(--border-select);
     border-radius: 4px;
     padding: 2px 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .card .controls {
