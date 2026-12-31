@@ -1,0 +1,24 @@
+{
+  "name": "terrain-lab",
+  "private": true,
+  "scripts": {
+    "test": ".venv\\Scripts\\python -m pytest",
+    "validate": ".venv\\Scripts\\python -m contracts validate",
+    "squares:choose": ".venv\\Scripts\\python -m contracts sample",
+    "squares:check": ".venv\\Scripts\\python -m contracts check-coverage",
+    "data:download": ".venv\\Scripts\\python -m contracts fetch",
+    "data:convert": ".venv\\Scripts\\python -m contracts convert",
+    "data:measure": ".venv\\Scripts\\python -m contracts metrics",
+    "data:label": ".venv\\Scripts\\python -m contracts tag",
+    "render": ".venv\\Scripts\\python -m contracts render",
+    "search:test": ".venv\\Scripts\\python -m contracts diagnose",
+    "search:run": ".venv\\Scripts\\python -m contracts search",
+    "check:eye": ".venv\\Scripts\\python -m search.gate_b serve",
+    "mark": ".venv\\Scripts\\python -m search.markup serve",
+    "mark:make": ".venv\\Scripts\\python -m search.markup build",
+    "mark:read": ".venv\\Scripts\\python -m search.markup report",
+    "terrain:dev": "pnpm -C app dev",
+    "terrain:build": "pnpm -C app build",
+    "terrain:test": "node --test app/test-rivers.mjs app/test-erode.mjs"
+  }
+}
