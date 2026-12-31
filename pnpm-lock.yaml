@@ -41,6 +41,16 @@ importers:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@26.1.1)(lightningcss@1.33.0)
 
+  terrain-lab/app:
+    dependencies:
+      three:
+        specifier: ^0.180.0
+        version: 0.180.0
+    devDependencies:
+      vite:
+        specifier: ^7.1.0
+        version: 7.3.8(@types/node@26.1.1)(lightningcss@1.33.0)
+
 packages:
 
   '@babylonjs/lite@1.30.0':

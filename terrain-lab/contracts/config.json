@@ -24,6 +24,18 @@
             "index_layers": { "1": 18, "5": 20, "10": 21 },
             "credit": "U.S. Geological Survey 3D Elevation Program"
         },
+        "linz_1m": {
+            "resolutions_m": [1],
+            "bucket": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/",
+            "tiers": ["T1", "T2", "T3"],
+            "credit": "Toitu Te Whenua Land Information New Zealand, CC BY 4.0"
+        },
+        "nsw_5m": {
+            "resolutions_m": [5],
+            "image_server": "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_5M_Elevation/ImageServer",
+            "tiers": ["T2", "T3"],
+            "credit": "NSW Department of Finance, Services and Innovation (Spatial Services)"
+        },
         "copernicus_glo30": {
             "resolutions_m": [30],
             "bucket": "https://copernicus-dem-30m.s3.amazonaws.com/",
@@ -61,7 +73,12 @@
         "BOLV": { "name": "Bolivia", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation" },
         "ITDO": { "name": "Dolomites", "source": "copernicus_glo30", "tiers": ["T4"], "split": "train" },
         "NOFJ": { "name": "Norwegian fjords", "source": "copernicus_glo30", "tiers": ["T4"], "split": "validation", "max_water_fraction": 0.6 },
-        "NAMB": { "name": "Namib sand sea", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "landform": "dune_field" }
+        "NAMB": { "name": "Namib sand sea", "source": "copernicus_glo30", "tiers": ["T4"], "split": "test", "landform": "dune_field" },
+        "NZFA": { "name": "Southern Alps, 1 m", "source": "linz_1m", "tiers": ["T1", "T2", "T3"], "split": "train", "parent": "NZAL", "per_park": { "T1": 4, "T2": 4, "T3": 2 } },
+        "NZFF": { "name": "Fiordland, 1 m", "source": "linz_1m", "tiers": ["T1", "T2", "T3"], "split": "train", "parent": "NZFL", "per_park": { "T1": 4, "T2": 4, "T3": 2 }, "sea_fill": true, "max_water_fraction": 0.6 },
+        "NZFM": { "name": "Marlborough Sounds, 1 m", "source": "linz_1m", "tiers": ["T1", "T2", "T3"], "split": "test", "parent": "NZMB", "per_park": { "T1": 4, "T2": 4, "T3": 2 }, "sea_fill": true, "max_water_fraction": 0.7 },
+        "NSKO": { "name": "Kosciuszko, 5 m", "source": "nsw_5m", "tiers": ["T2", "T3"], "split": "train", "parent": "AUKO", "per_park": { "T1": 4, "T2": 4, "T3": 2 } },
+        "NSBM": { "name": "Blue Mountains, 5 m", "source": "nsw_5m", "tiers": ["T2", "T3"], "split": "validation", "parent": "AUBM", "per_park": { "T1": 4, "T2": 4, "T3": 2 } }
     },
     "tepui_tile_target": 30,
     "split_percent": { "train": 70, "validation": 15, "test": 15 },

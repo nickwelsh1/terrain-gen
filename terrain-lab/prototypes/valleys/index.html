@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branching valleys: three methods</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 14px system-ui, sans-serif; background: #111; color: #ddd; margin: 16px; display: flex; gap: 16px; }
+  label { display: block; margin-bottom: 10px; }
+  input[type=range] { width: 200px; display: block; }
+  canvas#view { width: min(90vmin, 768px); height: min(90vmin, 768px); }
+  #time { color: #999; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <label>Method <select id="method"><option value="2">Hybrid</option><option value="1">Phacelle only</option><option value="0">Network only</option></select></label>
+  <label><input id="shade" type="checkbox" checked> Hillshade (off = heightmap)</label>
+  <div id="time"></div>
+</div>
+<canvas id="view" width="768" height="768"></canvas>
+
+<script type="module">
+// Three ways to make branching valleys without simulating water.
+//  0 Network: build the river tree first and read height from the distance to it
+//    (idea from Gaillard et al., "Dendry", I3D 2019; written from scratch).
+//  1 Phacelle: smooth noise hills carved by stacked gullies.
+//  2 Hybrid: the network places the big valleys, Phacelle carves the gullies.
+//
+// phacelle() and erode() follow Rune Skovbo Johansen's "Advanced Terrain Erosion
+// Filter" (https://blog.runevision.com/2026/03/fast-and-gorgeous-erosion-filter.html),
+// by way of this repo's src/webgpu/erosion shader. Those two functions are
+// subject to the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/).
+const FRAG = `#version 300 es
+precision highp float;
+uniform float uSeed, uCells, uBend, uRound, uFloor, uBranch, uScale, uStrength, uGully, uDetail, uRough;
+uniform int uMethod;
+uniform vec2 uSize;
+out vec4 color;
+const float TAU = 6.28318530718;
+
+vec2 hash2(vec2 p, float salt) {
+  uvec2 q = uvec2(ivec2(floor(p)) + 32768) * uvec2(1597334673u, 3812015801u);
+  uint n = (q.x ^ q.y ^ uint(salt * 7919.0 + uSeed * 104729.0)) * 1597334673u;
+  uint m = (n ^ (n >> 16u)) * 2246822519u;
+  return vec2(n >> 8u, m >> 8u) / 16777216.0;
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i, 9.0).x, hash2(i + vec2(1, 0), 9.0).x, f.x),
+             mix(hash2(i + vec2(0, 1), 9.0).x, hash2(i + vec2(1, 1), 9.0).x, f.x), f.y);
+}
+float land(vec2 p) {   // the broad surface: decides which way rivers run
+  return 0.9 * noise(p * 0.55) + 0.45 * noise(p * 1.3 + 17.0) + 0.025 * (p.x + p.y);
+}
+
+// ---- river network ----
+vec3 segA[200], segB[200];   // xy = position, z = river height. a is downstream
+int count = 0;
+
+// A reach is two straight pieces through a shifted midpoint, so it is not a ruled line.
+void addReach(vec3 a, vec3 b) {
+  vec2 along = b.xy - a.xy;
+  vec3 mid = mix(a, b, 0.5);
+  mid.xy += vec2(-along.y, along.x) * (hash2((a.xy + b.xy) * 37.0, 5.0).x - 0.5) * 0.5;
+  segA[count] = a; segB[count] = mid; count++;
+  segA[count] = mid; segB[count] = b; count++;
+}
+
+vec3 nearest(vec2 p, int n, out vec3 down) {
+  float best = 1e9;
+  vec3 hit = vec3(0);
+  for (int i = 0; i < n; i++) {
+    vec2 ab = segB[i].xy - segA[i].xy;
+    float t = clamp(dot(p - segA[i].xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    vec3 q = mix(segA[i], segB[i], t);
+    float d = distance(p, q.xy);
+    if (d < best) { best = d; hit = q; down = segA[i]; }
+  }
+  return hit;
+}
+
+void trunks(vec2 p) {
+  vec2 c = floor(p);
+  for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+    vec2 cell = c + vec2(x, y);
+    vec2 here = cell + 0.15 + 0.7 * hash2(cell, 1.0);
+    float h = land(here);
+    vec3 down = vec3(here, h * 0.5);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 n = cell + vec2(i, j);
+      vec2 at = n + 0.15 + 0.7 * hash2(n, 1.0);
+      float other = land(at);
+      if (other * 0.5 < down.z) down = vec3(at, other * 0.5);
+    }
+    addReach(down, vec3(here, h * 0.5));
+  }
+}
+
+void tributaries(vec2 p, float scale, float salt, float rise) {
+  vec2 c = floor(p / scale);
+  int parents = count;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    vec2 cell = c + vec2(x, y);
+    vec2 head = (cell + 0.15 + 0.7 * hash2(cell, salt)) * scale;
+    vec3 down;
+    vec3 mouth = nearest(head, parents, down);
+    float reach = distance(mouth.xy, down.xy);
+    // Join downstream of the closest point, by a different amount for each branch,
+    // so that branches do not fan out from a single junction.
+    if (reach > 1e-4) {
+      float want = (0.4 + 0.9 * hash2(cell, salt + 0.5).x) * distance(head, mouth.xy);
+      mouth = mix(mouth, down, min(0.9, want / reach));
+    }
+    float len = distance(head, mouth.xy);
+    if (len > 1.5 * scale || len < 0.25 * scale) continue;
+    addReach(mouth, vec3(head, mouth.z + rise * len));
+  }
+}
+
+int first = 0, second = 0;
+
+// Height in cell units, from the distance to each reach. y = height above the river.
+vec2 networkHeight(vec2 p) {
+  float h = 10.0, cut = 0.0, sum = 0.0, riverSum = 0.0;
+  bool merged = false;
+  for (int i = 0; i < count; i++) {
+    float level = i < first ? 0.0 : (i < second ? 1.0 : 2.0);
+    vec2 ab = segB[i].xy - segA[i].xy;
+    float t = clamp(dot(p - segA[i].xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    vec3 q = mix(segA[i], segB[i], t);
+    float d = distance(p, q.xy);
+    float floorWidth = uFloor / (1.0 + 2.0 * level);
+    float soft = sqrt(d * d + floorWidth * floorWidth) - floorWidth;   // flat floor
+    float wall = uBranch * soft;
+    if (level < 0.5) {
+      // Far trunks are pushed out of reach before they leave the search window.
+      float far = max(d - 0.55, 0.0);
+      float v = q.z + wall + 2.0 * far * far;   // fades distant trunks before they leave the window
+      float weight = exp(-v / uRound * 4.0);
+      h = min(h, v);
+      sum += weight;
+      riverSum += weight * q.z;
+      continue;
+    }
+    if (!merged) { h = max(-uRound / 4.0 * log(max(sum, 1e-30)), h - uRound); merged = true; }
+    float reach = level < 1.5 ? 0.3 : 0.1;
+    cut = max(cut, (h - q.z - wall) * (1.0 - smoothstep(0.4 * reach, reach, d)));
+  }
+  if (!merged) h = max(-uRound / 4.0 * log(max(sum, 1e-30)), h - uRound);
+  h -= cut;
+  return vec2(h, h - riverSum / max(sum, 1e-30));
+}
+
+// ---- base surfaces, in picture units (picture is 1 x 1) ----
+float gradientNoise(vec2 p) {   // about -0.7 .. 0.7, no flat spots along its grid lines
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float v[4];
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(k & 1, k >> 1);
+    float a = hash2(i + o, 11.0).x * TAU;
+    v[k] = dot(vec2(cos(a), sin(a)), f - o);
+  }
+  return mix(mix(v[0], v[1], u.x), mix(v[2], v[3], u.x), u.y);
+}
+float hills(vec2 uv) {
+  vec2 p = uv * 3.0;
+  return 0.5 + 0.17 * (gradientNoise(p) + 0.15 * gradientNoise(p * 2.0 + 5.0)
+                       + 0.04 * gradientNoise(p * 4.0 + 9.0));
+}
+vec2 toNetwork(vec2 uv) {
+  vec2 p = uv * uCells;
+  p += uBend * (vec2(noise(p * 3.0 + 3.0), noise(p * 3.0 + 41.0)) - 0.5) * 2.0;
+  return p;
+}
+vec2 base(vec2 uv) {   // x = height, y = -1 in valleys to +1 on crests
+  if (uMethod == 1) {
+    float h = hills(uv);
+    return vec2(h, clamp((h - 0.5) / 0.075, -1.0, 1.0));
+  }
+  vec2 n = networkHeight(toNetwork(uv));
+  return vec2(n.x / uCells, clamp(n.y / 0.2 - 1.0, -1.0, 1.0));
+}
+
+// ---- Phacelle erosion filter (MPL 2.0, see top) ----
+vec4 phacelle(vec2 p, vec2 dir, float freq) {
+  vec2 side = dir.yx * vec2(-1.0, 1.0) * freq * TAU;
+  vec2 i = floor(p), f = fract(p), phase = vec2(0);
+  float total = 0.0;
+  for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) {
+    vec2 o = vec2(x, y);
+    vec2 v = f - o - (hash2(i + o, 7.0) - 0.5);
+    float w = max(0.0, exp(-dot(v, v) * 2.0) - 0.01111);
+    float a = dot(v, side) + 0.25 * TAU;
+    phase += vec2(cos(a), sin(a)) * w;
+    total += w;
+  }
+  vec2 q = phase / max(total, 1e-6);
+  return vec4(q / max(0.5, length(q)), side);
+}
+float easeOut(float t) { float v = 1.0 - clamp(t, 0.0, 1.0); return 1.0 - v * v; }
+
+float erode(vec2 p, vec3 hs, float fadeTarget) {   // hs = height, gradient
+  float strength = uStrength * uScale;
+  float freq = 1.0 / (uScale * 0.7);
+  float slope = max(length(hs.yz), 1e-6);
+  float height = hs.x, magnitude = 0.0;
+  float mask = easeOut(slope * 1.25);
+  vec2 gully = hs.yz / slope * 0.7;
+  for (int i = 0; i < 5; i++) {
+    vec4 ph = phacelle(p * freq, gully / max(length(gully), 1e-6), 0.7);
+    vec2 sideDeriv = ph.zw * -freq;
+    gully += sign(ph.y) * sideDeriv * strength * uGully;
+    float faded = mix(fadeTarget, ph.x * uGully, mask);
+    height += faded * strength;
+    magnitude += strength;
+    fadeTarget = faded;
+    mask = (1.0 - pow(1.0 - clamp(mask, 0.0, 1.0), uDetail)) * easeOut(abs(ph.y) * 1.25);
+    strength *= 0.5;
+    freq *= 2.0;
+  }
+  return height - 0.65 * magnitude * 0.3;
+}
+
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize;
+  if (uMethod != 1) {
+    vec2 p = toNetwork(uv);
+    trunks(p);
+    first = count;
+    tributaries(p, 1.0 / 3.0, 2.0, uBranch * 0.6);
+    second = count;
+    if (uMethod == 0) tributaries(p, 1.0 / 9.0, 3.0, uBranch * 0.8);
+  }
+  vec2 b = base(uv);
+  float h = b.x;
+  if (uMethod != 0) {
+    const float e = 0.004;
+    vec2 grad = vec2(base(uv + vec2(e, 0)).x - base(uv - vec2(e, 0)).x,
+                     base(uv + vec2(0, e)).x - base(uv - vec2(0, e)).x) / (2.0 * e);
+    h = erode(uv + uSeed * 0.173, vec3(b.x, grad), b.y);
+  }
+  h += uRough * (noise(uv * 60.0) * 0.6 + noise(uv * 133.0) * 0.4 - 0.5) / 100.0;
+  float v = clamp(h + 0.25, 0.0, 1.999) / 2.0 * 16777215.0;
+  color = vec4(floor(v / 65536.0), floor(mod(v, 65536.0) / 256.0), mod(v, 256.0), 255) / 255.0;
+}`;
+const VERT = `#version 300 es
+void main() { gl_Position = vec4((gl_VertexID << 1 & 2) * 2 - 1, (gl_VertexID & 2) * 2 - 1, 0, 1); }`;
+
+// name: [label, min, max, default]
+const SLIDERS = {
+  cells: ["Main valleys across", 2, 8, 4], bend: ["River bend (small warp)", 0, 0.06, 0.04],
+  round: ["Ridge rounding", 0.01, 0.4, 0.15], floor: ["Valley floor width", 0.005, 0.15, 0.04],
+  branch: ["Wall steepness", 0.3, 1.2, 0.7], scale: ["Gully size", 0.05, 0.3, 0.12],
+  strength: ["Gully depth", 0.03, 0.4, 0.18], gully: ["Gully weight", 0.2, 1, 0.5],
+  detail: ["Fade detail", 0.5, 3, 1.5], rough: ["Surface roughness", 0, 1, 0.2], seed: ["Seed", 1, 999, 7],
+};
+const panel = document.getElementById("panel");
+for (const [name, [label, min, max, value]] of Object.entries(SLIDERS)) {
+  const step = name === "seed" || name === "cells" ? 1 : (max - min) / 100;
+  panel.insertAdjacentHTML("beforeend",
+    `<label>${label}<input id="${name}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`);
+}
+
+const size = 768;
+const gl = new OffscreenCanvas(size, size).getContext("webgl2", { preserveDrawingBuffer: true });
+const program = gl.createProgram();
+for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program, shader);
+}
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+
+const view = document.getElementById("view").getContext("2d");
+const $ = (id) => document.getElementById(id);
+const pixels = new Uint8Array(size * size * 4);
+const defaults = Object.fromEntries(Object.entries(SLIDERS).map(([k, v]) => [k, v[3]]));
+// Settings tuned against real mountain tiles (lowest realism score).
+const TUNED = {
+  0: {},
+  1: {"scale": 0.239, "strength": 0.239, "gully": 0.27, "detail": 1.135, "rough": 0.235},
+  2: {"scale": 0.11, "strength": 0.143, "gully": 0.363, "detail": 0.808, "rough": 0.107, "round": 0.342, "floor": 0.08, "branch": 0.655},
+};
+function applyTuned() {
+  const o = { ...defaults, ...TUNED[$("method").value] };
+  for (const name in SLIDERS) if (name !== "seed" && name !== "cells") $(name).value = o[name];
+}
+
+// Returns heights (picture units, row 0 = top) and the GPU time in ms.
+function compute(o) {
+  const started = performance.now();
+  const at = (name) => gl.getUniformLocation(program, "u" + name[0].toUpperCase() + name.slice(1));
+  gl.viewport(0, 0, size, size);
+  gl.uniform2f(at("size"), size, size);
+  gl.uniform1i(at("method"), o.method);
+  for (const name in SLIDERS) gl.uniform1f(at(name), o[name] ?? TUNED[o.method][name] ?? defaults[name]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  const ms = performance.now() - started;
+  const h = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = ((size - 1 - y) * size + x) * 4;
+    h[y * size + x] = (pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2]) / 16777215 * 2 - 0.25;
+  }
+  return { h, ms };
+}
+
+function draw({ h }, shade) {
+  let low = Infinity, high = -Infinity;
+  for (const v of h) { low = Math.min(low, v); high = Math.max(high, v); }
+  const image = view.createImageData(size, size);
+  const relief = 70 / (high - low || 1);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    let grey = (h[i] - low) / (high - low || 1) * 255;
+    if (shade) {
+      const dx = (h[y * size + Math.min(x + 1, size - 1)] - h[y * size + Math.max(x - 1, 0)]) * relief / 2;
+      const dy = (h[Math.min(y + 1, size - 1) * size + x] - h[Math.max(y - 1, 0) * size + x]) * relief / 2;
+      grey = 255 * Math.max(0, (dx * 0.55 + dy * 0.55 + 0.63) / Math.hypot(dx, dy, 1));
+    }
+    image.data.set([grey, grey, grey, 255], i * 4);
+  }
+  view.putImageData(image, 0, 0);
+}
+
+function update() {
+  const o = { method: +$("method").value };
+  for (const name in SLIDERS) o[name] = +$(name).value;
+  const result = compute(o);
+  draw(result, $("shade").checked);
+  $("time").textContent = `GPU render ${result.ms.toFixed(0)} ms at ${size} px`;
+}
+$("method").addEventListener("change", applyTuned);
+panel.addEventListener("change", update);
+applyTuned();
+update();
+
+window.harness = {
+  defaults, ranges: SLIDERS,
+  // Heights as base64 float32, and the time taken, for the Python tools.
+  heights: (o) => {
+    const { h, ms } = compute(o);
+    const bytes = new Uint8Array(h.buffer);
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { data: btoa(text), ms };
+  },
+};
+</script>
+</body>
+</html>

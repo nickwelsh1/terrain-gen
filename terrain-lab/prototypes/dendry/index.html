@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branching valleys prototype</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 14px system-ui, sans-serif; background: #111; color: #ddd; margin: 16px; display: flex; gap: 16px; }
+  label { display: block; margin-bottom: 10px; }
+  input[type=range] { width: 180px; display: block; }
+  canvas#view { width: min(90vmin, 768px); height: min(90vmin, 768px); }
+  #time { color: #999; }
+</style>
+</head>
+<body>
+<div>
+  <label>Style <select id="style"><option value="0">Mountains</option><option value="1">Canyon</option></select></label>
+  <label>Branch levels <input id="levels" type="range" min="1" max="3" value="3"></label>
+  <label>Main valleys across <input id="cells" type="range" min="2" max="8" value="4"></label>
+  <label>River bend (small warp) <input id="bend" type="range" min="0" max="0.12" step="0.01" value="0.06"></label>
+  <label>Seed <input id="seed" type="number" value="7"></label>
+  <label><input id="shade" type="checkbox" checked> Hillshade (off = heightmap)</label>
+  <div id="time"></div>
+</div>
+<canvas id="view" width="768" height="768"></canvas>
+
+<script type="module">
+// Branching valleys without simulating water. The river network is built first, from
+// hashed points, and every branch joins its parent by construction. Height is then
+// read from the distance to that network. Based on the idea in Gaillard et al.,
+// "Dendry: a procedural model for dendritic patterns" (I3D 2019); written from scratch.
+const FRAG = `#version 300 es
+precision highp float;
+uniform float uSeed, uCells, uBend;
+uniform int uStyle, uLevels;
+uniform vec2 uSize;
+out vec4 color;
+
+vec2 hash2(vec2 p, float salt) {
+  uvec2 q = uvec2(ivec2(p) + 32768) * uvec2(1597334673u, 3812015801u);
+  uint n = (q.x ^ q.y ^ uint(salt * 7919.0 + uSeed * 104729.0)) * 1597334673u;
+  uint m = (n ^ (n >> 16u)) * 2246822519u;
+  return vec2(n >> 8u, m >> 8u) / 16777216.0;
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i, 9.0).x, hash2(i + vec2(1, 0), 9.0).x, f.x),
+             mix(hash2(i + vec2(0, 1), 9.0).x, hash2(i + vec2(1, 1), 9.0).x, f.x), f.y);
+}
+// The broad land surface: decides which way rivers run.
+float land(vec2 p) {
+  return 0.9 * noise(p * 0.55) + 0.45 * noise(p * 1.3 + 17.0) + 0.025 * (p.x + p.y);
+}
+
+vec3 segA[75], segB[75];   // xy = position, z = river height. a is downstream
+int count = 0;
+
+// Closest point of the network (position and height). "down" is that reach's downstream end.
+vec3 nearest(vec2 p, int n, out vec3 down) {
+  float best = 1e9;
+  vec3 hit = vec3(0);
+  for (int i = 0; i < n; i++) {
+    vec2 ab = segB[i].xy - segA[i].xy;
+    float t = clamp(dot(p - segA[i].xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    vec3 q = mix(segA[i], segB[i], t);
+    float d = distance(p, q.xy);
+    if (d < best) { best = d; hit = q; down = segA[i]; }
+  }
+  return hit;
+}
+
+void trunks(vec2 p) {
+  vec2 c = floor(p);
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    vec2 cell = c + vec2(x, y);
+    vec2 here = cell + 0.15 + 0.7 * hash2(cell, 1.0);
+    float h = land(here);
+    vec3 down = vec3(here, h * 0.5);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 n = cell + vec2(i, j);
+      vec2 at = n + 0.15 + 0.7 * hash2(n, 1.0);
+      float other = land(at);
+      if (other * 0.5 < down.z) down = vec3(at, other * 0.5);
+    }
+    segA[count] = down;
+    segB[count] = vec3(here, h * 0.5);
+    count++;
+  }
+}
+
+void tributaries(vec2 p, float scale, float salt, float rise) {
+  vec2 c = floor(p / scale);
+  int parents = count;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    vec2 cell = c + vec2(x, y);
+    vec2 head = (cell + 0.15 + 0.7 * hash2(cell, salt)) * scale;
+    vec3 down;
+    vec3 mouth = nearest(head, parents, down);
+    // Join a little downstream of the closest point, so branches meet at an angle.
+    float reach = distance(mouth.xy, down.xy);
+    if (reach > 1e-4)
+      mouth = mix(mouth, down, min(1.0, 0.8 * distance(head, mouth.xy) / reach));
+    float len = distance(head, mouth.xy);
+    if (len > 1.5 * scale || len < 0.2 * scale) continue;  // long branches would leave seams
+    segA[count] = mouth;
+    segB[count] = vec3(head, mouth.z + rise * len);         // always rises from its parent
+    count++;
+  }
+}
+
+float terraces(float t) {   // cliff and bench steps up a canyon wall
+  float s = t * 4.0, i = floor(s);
+  return (i + smoothstep(0.45, 0.85, s - i)) / 4.0;
+}
+
+void main() {
+  vec2 uv = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize;
+  vec2 p = uv * uCells;
+  p += uBend * (vec2(noise(p * 3.0 + 3.0), noise(p * 3.0 + 41.0)) - 0.5) * 2.0;
+  p += uBend * 0.3 * (vec2(noise(p * 11.0 + 7.0), noise(p * 11.0 + 29.0)) - 0.5) * 2.0;
+  trunks(p);
+  int first = count;
+  if (uLevels > 1) tributaries(p, 1.0 / 3.0, 2.0, 0.22);
+  int second = count;
+  if (uLevels > 2) tributaries(p, 1.0 / 9.0, 3.0, 0.30);
+
+  float rough = noise(p * 14.0) * 0.6 + noise(p * 31.0) * 0.4 - 0.5;
+  float plateau = land(p) * 0.5 + 0.28;
+  float h = uStyle == 0 ? 10.0 : plateau;
+  float cut = 0.0;
+  for (int i = 0; i < count; i++) {
+    float level = i < first ? 0.0 : (i < second ? 1.0 : 2.0);
+    vec2 ab = segB[i].xy - segA[i].xy;
+    float t = clamp(dot(p - segA[i].xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    vec3 q = mix(segA[i], segB[i], t);
+    float d = distance(p, q.xy);
+    float wall;
+    if (uStyle == 0) {
+      wall = 0.75 * pow(d, 0.85) + rough * 0.05 * smoothstep(0.0, 0.12, d);
+    } else {
+      float width = level < 0.5 ? 0.30 : (level < 1.5 ? 0.13 : 0.055);
+      float e = max(0.0, d + rough * 0.035 - 0.015 / (level + 1.0));
+      wall = (plateau - q.z) * terraces(clamp(e / width, 0.0, 1.0));
+    }
+    // Trunks (first in the list) set the ground; branches cut into it. A branch only
+    // reaches nearby ground, fading out before it drops out of the search (no seams).
+    if (level < 0.5) { h = min(h, q.z + wall); continue; }
+    float reach = level < 1.5 ? 0.22 : 0.075;
+    cut = max(cut, (h - q.z - wall) * (1.0 - smoothstep(0.25 * reach, reach, d)));
+  }
+  h -= cut;
+  float v = clamp((h + 0.1) / 1.6, 0.0, 1.0) * 16777215.0;
+  color = vec4(floor(v / 65536.0), floor(mod(v, 65536.0) / 256.0), mod(v, 256.0), 255) / 255.0;
+}`;
+const VERT = `#version 300 es
+void main() { gl_Position = vec4((gl_VertexID << 1 & 2) * 2 - 1, (gl_VertexID & 2) * 2 - 1, 0, 1); }`;
+
+const size = 768;
+const gl = new OffscreenCanvas(size, size).getContext("webgl2", { preserveDrawingBuffer: true });
+const program = gl.createProgram();
+for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program, shader);
+}
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+
+const view = document.getElementById("view").getContext("2d");
+const $ = (id) => document.getElementById(id);
+const pixels = new Uint8Array(size * size * 4);
+let lastHeights;
+
+function render(o) {
+  const started = performance.now();
+  const at = (name) => gl.getUniformLocation(program, name);
+  gl.viewport(0, 0, size, size);
+  gl.uniform2f(at("uSize"), size, size);
+  gl.uniform1f(at("uSeed"), o.seed);
+  gl.uniform1f(at("uCells"), o.cells);
+  gl.uniform1f(at("uBend"), o.bend);
+  gl.uniform1i(at("uStyle"), o.style);
+  gl.uniform1i(at("uLevels"), o.levels);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  const ms = performance.now() - started;
+
+  const h = new Float32Array(size * size);
+  let low = Infinity, high = -Infinity;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = ((size - 1 - y) * size + x) * 4;
+    const value = pixels[i] * 65536 + pixels[i + 1] * 256 + pixels[i + 2];
+    h[y * size + x] = value;
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  lastHeights = h;
+  const image = view.createImageData(size, size);
+  const relief = 70 / (high - low || 1);   // height range as if 170 px tall
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    let grey = (h[i] - low) / (high - low || 1) * 255;
+    if (o.shade) {
+      const dx = (h[y * size + Math.min(x + 1, size - 1)] - h[y * size + Math.max(x - 1, 0)]) * relief / 2;
+      const dy = (h[Math.min(y + 1, size - 1) * size + x] - h[Math.max(y - 1, 0) * size + x]) * relief / 2;
+      grey = 255 * Math.max(0, (dx * 0.55 + dy * 0.55 + 0.63) / Math.hypot(dx, dy, 1));
+    }
+    image.data.set([grey, grey, grey, 255], i * 4);
+  }
+  view.putImageData(image, 0, 0);
+  return ms;
+}
+
+function read() {
+  return { style: +$("style").value, levels: +$("levels").value, cells: +$("cells").value,
+           bend: +$("bend").value, seed: +$("seed").value, shade: $("shade").checked };
+}
+function update() { $("time").textContent = `GPU render ${render(read()).toFixed(0)} ms at ${size} px`; }
+for (const id of ["style", "levels", "cells", "bend", "seed", "shade"]) $(id).addEventListener("change", update);
+update();
+window.harness = {
+  render: (o) => ({ ms: render(o), png: document.getElementById("view").toDataURL() }),
+  // Raw heights (arbitrary units, row 0 = top) as base64 float32, for the Python tools.
+  heights: (o) => {
+    render(o);
+    const bytes = new Uint8Array(lastHeights.buffer);
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return btoa(text);
+  },
+};
+</script>
+</body>
+</html>

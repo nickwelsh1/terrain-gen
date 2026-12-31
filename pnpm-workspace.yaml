@@ -1,4 +1,5 @@
 packages:
   - "genetic-shaders"
+  - "terrain-lab/app"
 allowBuilds:
   "@biomejs/biome": false

@@ -8,3 +8,4 @@ pyproj>=3.7,<4
 scipy>=1.14,<2
 shapely>=2.0,<3
 tifffile>=2024.9
+rasterio>=1.4,<2

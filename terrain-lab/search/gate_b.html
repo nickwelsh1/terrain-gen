@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate B: which looks more real?</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 15px system-ui, sans-serif; background: #161616; color: #ddd; margin: 0; padding: 16px; text-align: center; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  #pair { display: flex; gap: 12px; justify-content: center; margin: 12px 0; }
+  #pair button { padding: 0; border: 3px solid #333; background: none; cursor: pointer; flex: 1 1 0; max-width: 620px; }
+  #pair button:hover, #pair button:focus-visible { border-color: #6cf; }
+  #pair button.chosen { border-color: #fc6; }
+  #pair img { display: block; width: 100%; height: auto; }
+  .bar button { font: inherit; color: #ddd; background: #2a2a2a; border: 1px solid #444; padding: 6px 14px; margin: 0 4px; cursor: pointer; }
+  #status { color: #999; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Which looks more like a real landscape?</h1>
+<div>Click a picture, or use the ← and → keys. Judge the shapes.</div>
+<div id="pair">
+  <button id="left"><img alt="Left landscape"></button>
+  <button id="right"><img alt="Right landscape"></button>
+</div>
+<div class="bar">
+  <button id="back">Back</button>
+  <button id="unsure">Can't tell (space)</button>
+  <button id="view">Show heightmap (H)</button>
+</div>
+<div id="status" role="status"></div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const pairs = await (await fetch("pairs.json")).json();
+const picks = await (await fetch("picks.json")).json();
+let at = pairs.findIndex((_, i) => !(i in picks));
+if (at < 0) at = pairs.length;
+let heightmap = false;
+
+function show() {
+  const done = at >= pairs.length;
+  $("pair").hidden = done;
+  $("status").textContent = done
+    ? `All ${pairs.length} done. Your picks are saved. Tell Claude you have finished.`
+    : `Pair ${at + 1} of ${pairs.length}`;
+  if (done) return;
+  ["left", "right"].forEach((side, i) => {
+    $(side).firstElementChild.src = `img/${pairs[at][i]}_${heightmap ? "h" : "s"}.png`;
+    $(side).classList.toggle("chosen", picks[at] === pairs[at][i]);
+  });
+  $("view").textContent = heightmap ? "Show shaded view (H)" : "Show heightmap (H)";
+}
+
+async function choose(value) {
+  if (at >= pairs.length) return;
+  picks[at] = value;
+  const reply = await fetch("picks.json", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(picks),
+  });
+  if (!reply.ok) { $("status").textContent = "Could not save. Is the server still running?"; return; }
+  at += 1;
+  show();
+}
+
+const pick = (i) => choose(pairs[at]?.[i]);
+const back = () => { at = Math.max(0, at - 1); show(); };
+const flip = () => { heightmap = !heightmap; show(); };
+$("left").onclick = () => pick(0);
+$("right").onclick = () => pick(1);
+$("unsure").onclick = () => choose("");
+$("back").onclick = back;
+$("view").onclick = flip;
+addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  const act = { ArrowLeft: () => pick(0), ArrowRight: () => pick(1), " ": () => choose(""),
+                Backspace: back, h: flip, H: flip }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+show();
+</script>
+</body>
+</html>

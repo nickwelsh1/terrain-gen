@@ -10,3 +10,8 @@ taking the terrain further from real landscapes.
 - The WP5 result (unlocking recovered shader-made targets) is about recovering the matcher's own
   output. On real targets it made little difference.
 - When copying `genetic-shaders` to `app/` (WP8), carry this note into the copy's instructions.
+
+## Progress file
+
+Keep [PROGRESS.md](PROGRESS.md) current: tick steps, and update "Now", "Next" and the date, in the
+same commit as the work.

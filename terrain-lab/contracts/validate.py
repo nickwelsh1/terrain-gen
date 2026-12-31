@@ -31,7 +31,7 @@ def _placement_errors(tile: dict, master: bool) -> list[str]:
         errors.append(f"tile_id does not match the other fields, expected {expected}")
     if master and tile["size_px"] != CONFIG["master_size_px"]:
         errors.append(f"size_px must be {CONFIG['master_size_px']}")
-    if tile["source"] == "3dep" and tile["source_resolution_m"] > tier["max_source_m"]:
+    if tile["source"] != "copernicus_glo30" and tile["source_resolution_m"] > tier["max_source_m"]:
         errors.append(f"source_resolution_m is too coarse for {tile['tier']}")
     area = CONFIG["area_splits"].get(tile["park"])
     if area and tile["crs"] != area["crs"]:
