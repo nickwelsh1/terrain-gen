@@ -232,8 +232,14 @@ export class NoiseGalleryWebGLRenderer {
         return loc;
     }
 
-    renderCard(targetCanvas, card, state) {
+    _draw(targetCanvas, card, state, width, height, view) {
         const gl = this.gl;
+        if (this.glCanvas.width !== width || this.glCanvas.height !== height) {
+            this.glCanvas.width = width;
+            this.glCanvas.height = height;
+            gl.viewport(0, 0, width, height);
+        }
+
         const entry = this._getProgram(getProgramKey(card));
         const uniforms = buildUniformValues(card, state);
 
@@ -241,6 +247,13 @@ export class NoiseGalleryWebGLRenderer {
         gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
         gl.enableVertexAttribArray(entry.aPos);
         gl.vertexAttribPointer(entry.aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const locOffset = this._getUniformLocation(entry, 'uViewOffset');
+        const locZoom = this._getUniformLocation(entry, 'uViewZoom');
+        const locAspect = this._getUniformLocation(entry, 'uViewAspect');
+        if (locOffset !== null) gl.uniform2f(locOffset, view.offsetX, view.offsetY);
+        if (locZoom !== null) gl.uniform1f(locZoom, view.zoom);
+        if (locAspect !== null) gl.uniform2f(locAspect, view.aspectX, view.aspectY);
 
         for (const [name, desc] of Object.entries(uniforms)) {
             const loc = this._getUniformLocation(entry, name);
@@ -259,11 +272,35 @@ export class NoiseGalleryWebGLRenderer {
             ctx = targetCanvas.getContext('2d');
             this.ctxCache.set(targetCanvas, ctx);
         }
-        if (targetCanvas.width !== this.size || targetCanvas.height !== this.size) {
-            targetCanvas.width = this.size;
-            targetCanvas.height = this.size;
+        if (targetCanvas.width !== width || targetCanvas.height !== height) {
+            targetCanvas.width = width;
+            targetCanvas.height = height;
         }
         ctx.drawImage(this.glCanvas, 0, 0);
+    }
+
+    renderCard(targetCanvas, card, state) {
+        this._draw(targetCanvas, card, state, this.size, this.size, {
+            offsetX: 0,
+            offsetY: 0,
+            zoom: 1,
+            aspectX: 1,
+            aspectY: 1,
+        });
+    }
+
+    renderViewport(targetCanvas, card, state, { offsetX = 0, offsetY = 0, zoom = 1 } = {}) {
+        const width = Math.max(1, targetCanvas.width | 0);
+        const height = Math.max(1, targetCanvas.height | 0);
+        const aspectX = width >= height ? width / height : 1;
+        const aspectY = height > width ? height / width : 1;
+        this._draw(targetCanvas, card, state, width, height, {
+            offsetX,
+            offsetY,
+            zoom,
+            aspectX,
+            aspectY,
+        });
     }
 
     dispose() {

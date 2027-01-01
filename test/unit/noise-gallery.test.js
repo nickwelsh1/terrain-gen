@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { CARDS } from '../../src/noise-gallery/cards.js';
 import { buildUniformValues, getProgramKey } from '../../src/noise-gallery/webgl-renderer.js';
 import { VisibilityRenderScheduler } from '../../src/noise-gallery/scheduler.js';
+import {
+    MIN_ZOOM,
+    MAX_ZOOM,
+    clampZoom,
+    panByPixels,
+    zoomAtPoint,
+} from '../../src/noise-gallery/inspector-modal.js';
 
 describe('Noise Gallery cards & WebGL uniforms', () => {
     it('defines unique card IDs with valid shader program keys', () => {
@@ -145,5 +152,43 @@ describe('VisibilityRenderScheduler', () => {
         pump();
 
         expect(renderFn).not.toHaveBeenCalled();
+    });
+});
+
+describe('NoiseInspectorModal viewport math', () => {
+    it('clamps zoom within [MIN_ZOOM, MAX_ZOOM]', () => {
+        expect(clampZoom(0.01)).toBe(MIN_ZOOM);
+        expect(clampZoom(100)).toBe(MAX_ZOOM);
+        expect(clampZoom(4.5)).toBe(4.5);
+    });
+
+    it('pans in WebGL Y-up UV space scaled by zoom and shortest viewport side', () => {
+        const start = { zoom: 2, offsetX: 0, offsetY: 0 };
+        // Dragging right (+100px) and down (+50px) on a 1000x500 viewport (baseSize = 500)
+        const next = panByPixels(start, 100, 50, 1000, 500);
+        expect(next.offsetX).toBeCloseTo(-0.1, 6);
+        expect(next.offsetY).toBeCloseTo(0.05, 6);
+    });
+
+    it('keeps the world UV coordinate pinned under the cursor when zooming', () => {
+        const view = { zoom: 1.5, offsetX: 0.12, offsetY: -0.08 };
+        const w = 1200;
+        const h = 800;
+        const base = Math.min(w, h);
+        const cx = 860;
+        const cy = 220;
+        const nx = (cx - w * 0.5) / base;
+        const ny = -(cy - h * 0.5) / base;
+
+        const uvBeforeX = 0.5 + view.offsetX + nx / view.zoom;
+        const uvBeforeY = 0.5 + view.offsetY + ny / view.zoom;
+
+        const zoomed = zoomAtPoint(view, 4.0, cx, cy, w, h);
+        const uvAfterX = 0.5 + zoomed.offsetX + nx / zoomed.zoom;
+        const uvAfterY = 0.5 + zoomed.offsetY + ny / zoomed.zoom;
+
+        expect(zoomed.zoom).toBe(4.0);
+        expect(uvAfterX).toBeCloseTo(uvBeforeX, 6);
+        expect(uvAfterY).toBeCloseTo(uvBeforeY, 6);
     });
 });

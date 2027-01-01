@@ -2,6 +2,7 @@ import { initSliderFill, updateSliderFill } from './slider-fill.js';
 import { CARDS } from './noise-gallery/cards.js';
 import { CANVAS_SIZE, NoiseGalleryWebGLRenderer } from './noise-gallery/webgl-renderer.js';
 import { VisibilityRenderScheduler } from './noise-gallery/scheduler.js';
+import { NoiseInspectorModal } from './noise-gallery/inspector-modal.js';
 
 function debounce(fn, ms = 16) {
     let t;
@@ -39,7 +40,7 @@ function addSlider(controls, { label, min, max, step, value, format, onInput }) 
     return slider;
 }
 
-function createCardElement(card, initialSeed, onStateChange) {
+function createCardElement(card, initialSeed, onStateChange, onInspect) {
     const root = document.createElement('div');
     root.className = 'card';
     root.dataset.id = card.id;
@@ -49,6 +50,10 @@ function createCardElement(card, initialSeed, onStateChange) {
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_SIZE;
     canvas.height = CANVAS_SIZE;
+    canvas.setAttribute('role', 'button');
+    canvas.setAttribute('tabindex', '0');
+    canvas.setAttribute('aria-label', `Inspect ${card.title} fullscreen`);
+    canvas.title = 'Click to inspect fullscreen';
 
     const title = document.createElement('h3');
     title.textContent = card.title;
@@ -315,6 +320,15 @@ function createCardElement(card, initialSeed, onStateChange) {
         }
     }
 
+    const openInspector = () => onInspect(card, state);
+    canvas.addEventListener('click', openInspector);
+    canvas.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openInspector();
+        }
+    });
+
     root.appendChild(canvas);
     root.appendChild(title);
     root.appendChild(meta);
@@ -385,6 +399,7 @@ function initGallery() {
     if (!grid) return;
 
     const renderer = new NoiseGalleryWebGLRenderer(CANVAS_SIZE);
+    const inspector = new NoiseInspectorModal(renderer);
     const scheduler = new VisibilityRenderScheduler(({ canvas, card, state }) => {
         renderer.renderCard(canvas, card, state);
     });
@@ -406,9 +421,12 @@ function initGallery() {
 
     const cardRecords = new Map();
     CARDS.forEach((card) => {
-        const record = createCardElement(card, initialSeed, (id) => {
-            scheduler.markDirty(id);
-        });
+        const record = createCardElement(
+            card,
+            initialSeed,
+            (id) => scheduler.markDirty(id),
+            (c, s) => inspector.open(c, s)
+        );
         cardRecords.set(card.id, record);
         scheduler.register(card.id, record);
         grid.appendChild(record.root);
@@ -448,6 +466,7 @@ function initGallery() {
 
     window.__noiseGallery = {
         renderer,
+        inspector,
         scheduler,
         getStats: () => scheduler.getStats(),
         getCardEntry: (id) => scheduler.entries.get(id),

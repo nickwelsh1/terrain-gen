@@ -3,9 +3,13 @@
 
 export const VERT_SHADER = /* glsl */ `
 attribute vec2 aPos;
+uniform vec2 uViewOffset;
+uniform float uViewZoom;
+uniform vec2 uViewAspect;
 varying vec2 vUv;
 void main() {
-    vUv = aPos * 0.5 + 0.5;
+    vec2 centered = (aPos * 0.5) * uViewAspect / max(uViewZoom, 1e-4);
+    vUv = centered + vec2(0.5) + uViewOffset;
     gl_Position = vec4(aPos, 0.0, 1.0);
 }
 `;
