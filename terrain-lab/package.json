@@ -17,6 +17,7 @@
     "mark": ".venv\\Scripts\\python -m search.markup serve",
     "mark:make": ".venv\\Scripts\\python -m search.markup build",
     "mark:read": ".venv\\Scripts\\python -m search.markup report",
+    "sources": ".venv\\Scripts\\python -m search.sources",
     "terrain:dev": "pnpm -C app dev",
     "terrain:build": "pnpm -C app build",
     "terrain:test": "node --test app/test-rivers.mjs app/test-erode.mjs"

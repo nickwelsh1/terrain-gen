@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Check Sort: sources</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #121212; --panel: #1c1c1c; --raised: #272727; --line: #414141; --text: #e8e8e8;
+    --dim: #ababab; --focus: #35d6ff; --yes: #3cdc5a; --no: #ff6a60; --ref: #ffd23c; }
+  * { box-sizing: border-box; }
+  ::selection { background: var(--focus); color: #000; }
+  body { font: 14px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; background: var(--bg); color: var(--text); margin: 0; padding: 0 16px 16px; }
+  [hidden] { display: none !important; }
+  button, select, input[type=text] { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-height: 34px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #777; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .pane img:not([src]) { visibility: hidden; }   /* no stray text while a picture is on its way */
+  svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+  .square { width: 34px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+  label select { color: var(--text); }
+
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; }
+  h1 { font-size: 18px; margin: 0; }
+  .kind { font-size: 12px; font-weight: 600; background: var(--text); color: #111; border-radius: 4px; padding: 2px 7px; vertical-align: 2px; }
+  .check { font: 12px ui-monospace, monospace; color: #9cc8ff; }
+  .goal { margin-left: auto; display: flex; gap: 14px; align-items: baseline; }
+  .goal strong { font-size: 15px; color: var(--ref); }
+  .goal span { color: var(--dim); }
+  #explain { margin: 0 0 10px; color: var(--dim); max-width: 75ch; }
+  #toolbar { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 8px 12px; background: var(--panel); border-radius: 12px; margin-bottom: 14px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .segmented { display: inline-flex; gap: 0; }
+  .segmented button { border-radius: 0; }
+  .segmented button:first-child { border-radius: 8px 0 0 8px; }
+  .segmented button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  .segmented button[aria-pressed="true"] { background: var(--text); color: #111; }
+  #viewbutton { display: none; }
+
+  #grid { display: grid; grid-template-columns: repeat(4, var(--side)); gap: 14px; justify-content: center;
+    --side: max(170px, min(calc((100vw - 80px) / 4), calc((100dvh - 335px) / 2))); }
+  .card { min-width: 0; border: 3px solid transparent; border-radius: 12px; background: var(--panel); overflow: hidden; }
+  .card.current { outline: 1px solid var(--focus); outline-offset: 2px; }
+  .yes { border-color: var(--yes) !important; }
+  .no { border-color: var(--no) !important; }
+  .ref { border-color: var(--ref) !important; }
+  .about { padding: 5px 8px; font-size: 12px; color: var(--dim); }
+  .about b { display: block; color: var(--text); font-size: 13px; }
+  .quick { display: flex; gap: 6px; padding: 0 8px 8px; visibility: hidden; }
+  .quick button { flex: 1; padding: 2px 4px; min-height: 28px; font-size: 12px; }
+  .card.current .quick { visibility: visible; }
+  .card:not(.current) .zoom { visibility: hidden; }
+  .pager { display: flex; gap: 14px; justify-content: center; align-items: center; margin-top: 14px; }
+
+  #one { display: grid; grid-template-columns: auto minmax(280px, 380px); grid-template-areas: "picture panel" "strip panel"; grid-template-rows: auto 1fr; gap: 12px 24px; justify-content: center;
+    --stage: max(300px, min(calc(100dvh - 300px), calc(100vw - 530px))); }
+  .picture { grid-area: picture; display: flex; gap: 8px; align-items: center; }
+  #stage { width: var(--stage); }
+  aside { grid-area: panel; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; min-width: 0; }
+  .titlebar { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; width: 100%; }
+  aside h2 { font-size: 20px; margin: 0; line-height: 1.2; }
+  .facts { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+  .verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .verdicts button { min-height: 52px; font-weight: 600; border-width: 2px; }
+  .verdicts [data-act=k] { border-color: var(--yes); }
+  .verdicts [data-act=x] { border-color: var(--no); }
+  .verdicts [data-act=r] { border-color: var(--ref); }
+  .verdicts button[aria-pressed="true"] { color: #111; }
+  .verdicts [data-act=k][aria-pressed="true"] { background: var(--yes); }
+  .verdicts [data-act=x][aria-pressed="true"] { background: var(--no); }
+  .verdicts [data-act=r][aria-pressed="true"] { background: var(--ref); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button[aria-pressed="true"] { background: var(--text); color: #111; }
+  #followup { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: flex-start; }
+  .primary { background: var(--text); color: #111; font-weight: 600; }
+  details { width: 100%; }
+  summary { cursor: pointer; color: var(--dim); padding: 4px 0; }
+  details > :not(summary) { margin-top: 6px; }
+  details input[type=text] { width: 100%; }
+  #measure { color: var(--focus); }
+  #strip { grid-area: strip; display: flex; gap: 6px; overflow-x: auto; padding: 4px; min-width: 0; width: calc(var(--stage) + 84px); max-width: 100%; justify-self: center; align-self: start; scrollbar-color: var(--line) transparent; }
+  #strip button { flex: none; width: 66px; height: 66px; min-height: 0; padding: 0; border: 3px solid transparent; overflow: hidden; background: #000; }
+  #strip button[aria-current="true"] { outline: 2px solid var(--focus); }
+  #strip img { width: 100%; height: 100%; display: block; }
+
+  #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; width: max-content;
+    max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; background: #303030; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px #0009; z-index: 5; }
+  #toast.error { border-color: var(--no); background: #3a2020; }
+  #message { padding: 24px; text-align: center; }
+  #help { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; max-width: min(440px, calc(100vw - 24px)); }
+  #help h2 { font-size: 18px; margin: 0; }
+  #help dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; }
+  #help dt { font: 12px ui-monospace, monospace; }
+  #help dd { margin: 0; color: var(--dim); }
+
+  @media (pointer: coarse) {
+    button, select, input[type=text] { min-height: 44px; }
+    .square { width: 44px; }
+    .quick button { min-height: 44px; }
+    .quick { visibility: visible; }
+    input[type=text], select { font-size: 16px; }
+  }
+  @media (max-width: 700px) {
+    body { padding: 0 10px 12px; }
+    header { gap: 6px 8px; padding: 8px 0; }
+    h1 { font-size: 17px; }
+    header select { flex: 1; min-width: 0; }
+    .check, #explain { display: none; }
+    .goal { order: 3; width: 100%; margin: 0; justify-content: space-between; }
+    #viewbutton { display: inline-block; }
+    #toolbar:not(.open) { display: none; }
+    #grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .card:not(.current) .quick { display: none; }
+    .about { overflow-wrap: anywhere; }
+  }
+  @media (max-width: 900px), (orientation: portrait) {
+    #one { grid-template-columns: minmax(0, 1fr); grid-template-areas: "picture" "panel" "strip"; --stage: min(100%, 58dvh); }
+    .picture { position: relative; justify-content: center; }
+    #stage { width: var(--stage); flex: none; }
+    .picture > button { position: absolute; top: 50%; translate: 0 -50%; z-index: 1; background: #000b; }
+    #back { left: 4px; }
+    #forward { right: 4px; }
+    #one { gap: 12px; }
+    .verdicts { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+    #strip { width: 100%; }
+    #one { grid-template-rows: auto; }
+    #toast { bottom: 84px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Eye Check <span class="kind">Sort</span></h1>
+  <span class="check" id="check"></span>
+  <select id="group" aria-label="Landform group"></select>
+  <div class="goal" aria-live="polite"><strong id="goal"></strong><span id="checked"></span></div>
+  <button id="viewbutton" aria-expanded="false" aria-controls="toolbar">View</button>
+  <button class="square" popovertarget="help" aria-label="Help and keyboard shortcuts">?</button>
+</header>
+<p id="explain"></p>
+<div id="toolbar">
+  <div class="segmented" role="group" aria-label="Layout">
+    <button id="asgrid" aria-pressed="true">Grid</button><button id="asone" aria-pressed="false">One at a time</button>
+  </div>
+  <div class="tools">
+    <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Colour hillshade</option><option value="h">Heightmap</option></select></label>
+    <label>Detail <select id="detail"><option value="0">Full</option><option value="100">Broad (100 m)</option><option value="500">Broadest (500 m)</option></select></label>
+    <label><input type="checkbox" id="link" checked> Zoom together</label>
+    <label><input type="checkbox" id="tags" checked> Show tags</label>
+    <button id="reset" hidden>Reset zoom</button>
+  </div>
+  <div class="tools">
+    <label><input type="checkbox" id="todo"> Only unchecked</label>
+    <label><input type="checkbox" id="auto" checked> Move on after a verdict</label>
+  </div>
+</div>
+
+<main>
+  <div id="message" role="alert" hidden><p></p><button id="retryload">Try again</button></div>
+  <section id="many" aria-label="Tiles">
+    <div id="grid"></div>
+    <nav class="pager" aria-label="Pages">
+      <button id="prev">Previous 8</button> <span id="page"></span> <button id="next">Next 8</button>
+    </nav>
+  </section>
+
+  <section id="one" aria-label="One tile" hidden>
+    <div class="picture">
+      <button id="back" class="square" aria-label="Previous tile"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="stage"></div>
+      <button id="forward" class="square" aria-label="Next tile"><svg class="icon" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <aside>
+      <div class="titlebar">
+        <div>
+          <h2 id="title" tabindex="-1"></h2>
+          <div class="facts" id="facts"></div>
+          <div class="facts" id="tagline"></div>
+        </div>
+        <button id="close" class="square" aria-label="Back to the grid"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="verdicts" role="group" aria-label="Verdict">
+        <button data-act="k">Fits</button>
+        <button data-act="x">Doesn't fit</button>
+        <button data-act="r">Reference</button>
+      </div>
+      <div id="followup" hidden>
+        <label>Belongs in <select id="move"></select></label>
+        <div>Why doesn't it fit?</div>
+        <div class="chips" id="reasons"></div>
+      </div>
+      <button id="onward" class="primary" hidden>Next tile</button>
+      <details id="kindbox"><summary>Kind of tile (optional)</summary><div class="chips" id="kinds"></div><input type="text" id="sub" aria-label="Kind of tile" placeholder="or type your own"></details>
+      <details id="notebox"><summary>Note (optional)</summary><input type="text" id="note" aria-label="Note"></details>
+      <div class="chips"><button id="ruler" aria-pressed="false">Ruler</button> <button id="clear">Clear verdict</button></div>
+      <div id="measure" aria-live="polite"></div>
+    </aside>
+    <div id="strip" role="group" aria-label="All tiles in this list"></div>
+  </section>
+</main>
+
+<div id="toast" role="status" hidden><span></span><button></button></div>
+
+<div id="help" popover>
+  <div class="titlebar"><h2>How this works</h2>
+    <button class="square" popovertarget="help" popovertargetaction="hide" aria-label="Close help"><svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p>Say whether each tile belongs to the group. A <b>reference</b> is a very clear example. About 10 are enough.</p>
+  <p>The − and + buttons, the wheel or a pinch zoom. Drag to move.</p>
+  <dl>
+    <dt>K / X / R</dt><dd>Fits, doesn't fit, reference</dd>
+    <dt>U</dt><dd>Clear the verdict</dd>
+    <dt>Z</dt><dd>Undo</dd>
+    <dt>1 / 2 / 3</dt><dd>Hillshade, colour hillshade, heightmap</dd>
+    <dt>Shift + 1 to 4</dt><dd>Kind of tile (one at a time)</dd>
+    <dt>← →</dt><dd>Previous or next tile (one at a time)</dd>
+    <dt>P / N</dt><dd>Previous or next 8 (grid)</dd>
+    <dt>G</dt><dd>Switch between grid and one at a time</dd>
+    <dt>Enter</dt><dd>Open the selected tile</dd>
+    <dt>Esc</dt><dd>Back to the grid</dd>
+    <dt>H / Q / T</dt><dd>Change view, detail, tags</dd>
+    <dt>+ / −</dt><dd>Zoom at the mouse, or the selected tile</dd>
+    <dt>M / 0</dt><dd>Ruler, reset zoom</dd>
+  </dl>
+</div>
+
+<script type="module">
+import { colours } from "./colours.js";
+import { Pane, ViewGroup, distance, viewerStyles } from "./viewer.js";
+
+document.head.append(Object.assign(document.createElement("style"), { textContent: viewerStyles }));
+const $ = (id) => document.getElementById(id);
+const PER_PAGE = 8, GOAL = 10;
+const REASONS = ["wrong type", "mixed landforms", "only part of it fits", "bad data"];
+// number keys 1 to 4 set these; other groups take free text
+const KINDS = {
+  canyon: ["river canyon", "glacial canyon", "plateau with side canyons", "mountain valley"],
+  mesa: ["flat-topped mesas", "buttes", "cut-up plateau", "single cliff band"],
+  cliffs: ["canyon walls", "scarp", "coast or fjord", "rock towers"],
+  escarpment: ["one long scarp", "fault blocks", "stepped", "rim over plain"],
+  dune_field: ["linear dunes", "crescent dunes", "star dunes", "sand sheet"],
+  alpine: ["sharp peaks and arêtes", "glaciated valleys", "ice covered", "broad massif"],
+};
+
+const views = new ViewGroup();   // the grid's tiles
+const single = new ViewGroup();  // the one large tile
+let group, groups = [], tiles = [], review = {}, list = [];
+let at = 0;   // the selected tile, shared by both layouts
+let layout = localStorage.getItem("eyecheck-layout") === "one" ? "one" : "grid";
+let big = null, heights = null, ruler = false;
+const history = [];           // for undo
+const unsaved = new Map();    // verdicts the server has not taken yet
+let queue = Promise.resolve();
+
+const answerOf = (tile) => review[tile.id]?.[group];
+const decided = (a) => a?.fits === true || a?.fits === false;
+const verdictOf = (a) => (a?.reference ? "Reference" : a?.fits === true ? "Fits" : a?.fits === false ? "Doesn't fit" : "");
+const borderOf = (a) => (a?.reference ? "ref" : a?.fits === true ? "yes" : a?.fits === false ? "no" : "");
+const relief = (tile) => Math.round(tile.high - tile.low);
+const name = (value) => value.replaceAll("_", " ");
+const tagged = (tile) => `${tile.by_hand ? "Set by hand as" : "Auto tag:"} ${[tile.group, ...tile.also].map(name).join(", ")}`;
+// in the grid a tag is shown only when it says more than the page already does
+const tagAdds = (tile) => tile.also.length || tile.group !== group || tile.by_hand;
+
+// ---------- pictures ----------
+const kindNow = () => $("view").value;
+const url = (tile, size, kind = kindNow() === "h" ? "h" : "s") => `img/${tile.id}-${kind}-${$("detail").value}-${size}.png`;
+const coloured = new Map();
+
+async function source(tile, size) {
+  if (kindNow() !== "c") return url(tile, size);
+  const key = url(tile, size, "c");
+  if (!coloured.has(key)) coloured.set(key, colours(url(tile, size, "s"), url(tile, size, "h")));
+  return coloured.get(key);
+}
+
+async function paint(image, tile, size) {
+  const wanted = `${kindNow()} ${url(tile, size)}`;
+  if (image.dataset.wanted === wanted) return;
+  image.dataset.wanted = wanted;
+  const src = await source(tile, size);
+  if (image.dataset.wanted === wanted) image.src = src;   // the view may have changed meanwhile
+}
+
+function zoomed() {
+  const shown = layout === "one" ? single.panes : views.panes;
+  $("reset").hidden = ![...shown].some((pane) => pane.view.z > 1.001);
+}
+
+function makePane(holder, tile, size, options) {
+  let pane = null;
+  pane = new Pane(holder, {
+    ...options, metres: tile.km * 1000,
+    onZoom: () => queueMicrotask(() => {
+      if (!pane.image.isConnected) return;
+      if (size < 1024) paint(pane.image, tile, pane.view.z > 1.5 ? 1024 : size);
+      zoomed();
+    }),
+  });
+  Object.assign(pane, { tile, size });
+  pane.image.alt = `Terrain from ${tile.park_name}, ${distance(tile.km * 1000)} across, relief ${relief(tile)} m`;
+  return pane;
+}
+
+// A new view or detail level changes the pictures only, so the zoom stays where it is.
+function repaint() {
+  for (const pane of [...views.panes, ...single.panes]) {
+    paint(pane.image, pane.tile, pane.view.z > 1.5 ? 1024 : pane.size);
+  }
+}
+
+// ---------- both layouts ----------
+function render() {
+  $("asgrid").setAttribute("aria-pressed", layout === "grid");
+  $("asone").setAttribute("aria-pressed", layout === "one");
+  $("many").hidden = layout !== "grid";
+  $("one").hidden = layout !== "one";
+  views.panes.clear();
+  single.panes.clear();
+  big = null;
+  if (layout === "grid") showGrid(); else showOne();
+  counts();
+  zoomed();
+}
+
+function setLayout(next) {
+  layout = next;
+  localStorage.setItem("eyecheck-layout", next);
+  render();
+}
+
+// Borders, captions, buttons and counts, without rebuilding the pictures.
+function mark() {
+  if (layout === "grid") markGrid(); else if (list[at]) { describe(); markStrip(); }
+  counts();
+}
+
+function counts() {
+  const answers = tiles.map(answerOf);
+  const references = answers.filter((a) => a?.reference).length;
+  $("goal").textContent = references >= GOAL ? `${references} references: enough for ${name(group)}` : `References ${references} of ${GOAL}`;
+  $("checked").textContent = `${answers.filter(decided).length} of ${tiles.length} checked`;
+}
+
+// ---------- grid ----------
+const firstShown = () => Math.floor(at / PER_PAGE) * PER_PAGE;
+
+function showGrid() {
+  const first = firstShown();
+  $("grid").replaceChildren(...list.slice(first, first + PER_PAGE).map((tile, i) => {
+    const card = document.createElement("article");
+    card.className = "card";
+    const index = first + i;
+    const pane = makePane(views, tile, 384, { scrolls: true, onTap: () => open(index) });
+    pane.element.tabIndex = 0;
+    pane.element.setAttribute("role", "button");
+    pane.element.setAttribute("aria-label", `Open tile ${index + 1}: ${tile.park_name}`);
+    pane.element.onkeydown = (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(index);
+    };
+    const about = document.createElement("div");
+    about.className = "about";
+    const quick = document.createElement("div");
+    quick.className = "quick";
+    for (const [key, text, full] of [["k", "Fits", "Fits"], ["x", "No", "Doesn't fit"], ["r", "Ref", "Reference"]]) {
+      const button = document.createElement("button");
+      button.textContent = text;
+      button.setAttribute("aria-label", `${full}: ${tile.park_name}, tile ${index + 1}`);
+      button.onclick = () => { at = index; act(key); };
+      quick.append(button);
+    }
+    card.append(pane.frame, about, quick);
+    card.onpointerenter = card.onfocusin = () => { at = index; markGrid(); };
+    paint(pane.image, tile, 384);
+    return card;
+  }));
+  if (!list.length) $("grid").textContent = $("todo").checked ? "Every tile here has a verdict. Untick Only unchecked to see them." : "No tiles in this group.";
+  const pages = Math.ceil(list.length / PER_PAGE), page = Math.floor(at / PER_PAGE);
+  $("page").textContent = `page ${list.length ? page + 1 : 0} of ${pages}`;
+  $("prev").disabled = page <= 0;
+  $("next").disabled = page >= pages - 1;
+  markGrid();
+  for (const tile of list.slice(first + PER_PAGE, first + 2 * PER_PAGE)) new Image().src = url(tile, 384);
+}
+
+function markGrid() {
+  const first = firstShown();
+  [...$("grid").querySelectorAll(".card")].forEach((card, i) => {
+    const tile = list[first + i], a = answerOf(tile);
+    card.className = `card ${borderOf(a)} ${first + i === at ? "current" : ""}`;
+    const about = card.children[1];
+    about.replaceChildren();
+    const extra = [a?.sub_tag, a?.reason, a?.move_to && `belongs in ${name(a.move_to)}`].filter(Boolean).join(", ");
+    if (verdictOf(a) || extra) {
+      about.append(Object.assign(document.createElement("b"), { textContent: [verdictOf(a), extra].filter(Boolean).join(": ") }));
+    }
+    about.append(`${tile.park_name} · ${distance(tile.km * 1000)} · relief ${relief(tile)} m`);
+    if ($("tags").checked && tagAdds(tile)) about.append(Object.assign(document.createElement("div"), { textContent: tagged(tile) }));
+  });
+}
+
+function turn(step) {
+  const pages = Math.ceil(list.length / PER_PAGE);
+  at = Math.min(pages - 1, Math.max(0, Math.floor(at / PER_PAGE) + step)) * PER_PAGE;
+  render();
+}
+
+// ---------- one at a time ----------
+function showOne() {
+  const tile = list[at];
+  if (!tile) { layout = "grid"; render(); return; }
+  big = makePane(single, tile, 1024, { onRule: rule });
+  paint(big.image, tile, 1024);
+  big.setRuling(ruler);
+  $("stage").replaceChildren(big.frame);
+  $("measure").textContent = ruler ? "Drag between two points." : "";
+  $("back").disabled = at <= 0;
+  $("forward").disabled = at >= list.length - 1;
+  describe();
+  showStrip();
+  heights = null;
+  readHeights(tile).then((read) => { if (list[at] === tile) heights = read; }).catch(() => {});
+  if (list[at + 1]) new Image().src = url(list[at + 1], 1024);
+}
+
+function showStrip() {
+  const strip = $("strip");
+  const key = `${group} ${$("todo").checked} ${list.length}`;
+  if (strip.dataset.list !== key) {
+    strip.dataset.list = key;
+    strip.replaceChildren(...list.map((tile, i) => {
+      const button = document.createElement("button");
+      const image = Object.assign(document.createElement("img"), { loading: "lazy", alt: "" });
+      button.append(image);
+      button.onclick = () => go(i);
+      return button;
+    }));
+  }
+  markStrip();
+  const current = strip.children[at];
+  strip.scrollLeft += current.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - current.clientWidth) / 2;
+}
+
+// The strip always shows plain hillshade, so a change of view does not reload a hundred pictures.
+function markStrip() {
+  [...$("strip").children].forEach((button, i) => {
+    const tile = list[i], a = answerOf(tile);
+    button.className = borderOf(a);
+    button.setAttribute("aria-current", i === at);
+    button.setAttribute("aria-label", `Tile ${i + 1}: ${tile.park_name}. ${verdictOf(a) || "No verdict"}`);
+    const src = `img/${tile.id}-s-0-384.png`;
+    if (button.firstChild.getAttribute("src") !== src) button.firstChild.src = src;
+  });
+}
+
+function chips(holder, values, chosen, choose) {
+  $(holder).replaceChildren(...values.map((value) => {
+    const button = Object.assign(document.createElement("button"), { textContent: value });
+    button.setAttribute("aria-pressed", value === chosen);
+    button.onclick = () => choose(value === chosen ? "" : value);
+    return button;
+  }));
+}
+
+function describe() {
+  const tile = list[at], a = answerOf(tile) ?? {};
+  $("title").textContent = tile.park_name;
+  $("facts").textContent = `Tile ${at + 1} of ${list.length} · ${distance(tile.km * 1000)} across · relief ${relief(tile)} m · ${tile.source_m} m data · ${tile.id}`;
+  $("tagline").textContent = $("tags").checked ? tagged(tile) : "";
+  for (const button of document.querySelectorAll("[data-act]")) {
+    button.setAttribute("aria-pressed", { k: a.fits === true && !a.reference, x: a.fits === false, r: a.reference === true }[button.dataset.act]);
+  }
+  $("followup").hidden = a.fits !== false;
+  $("onward").hidden = !decided(a) || at >= list.length - 1;
+  $("clear").hidden = !answerOf(tile);
+  $("move").replaceChildren(new Option("not sure", ""), ...groups.filter(([g]) => g !== group).map(([g]) => new Option(name(g), g)));
+  $("move").value = a.move_to ?? "";
+  chips("reasons", REASONS, a.reason, (reason) => {
+    change(tile, { reason });
+    if (reason && $("auto").checked) go(at + 1);
+  });
+  chips("kinds", KINDS[group] ?? [], a.sub_tag, (kind) => change(tile, { sub_tag: kind }));
+  for (const [id, key] of [["sub", "sub_tag"], ["note", "note"]]) {
+    if (document.activeElement !== $(id)) $(id).value = a[key] ?? "";
+  }
+}
+
+function go(index) {
+  if (index < 0 || index >= list.length) return;
+  if (document.activeElement?.matches("input[type=text]")) document.activeElement.blur();   // saves what was typed
+  at = index;
+  render();
+}
+
+function open(index) {
+  at = index;
+  layout = "one";   // opening a tile does not change the remembered layout
+  render();
+  $("title").focus({ preventScroll: true });
+  scrollTo(0, 0);
+}
+
+function back() {
+  setLayout("grid");
+  $("grid").querySelectorAll(".pane")[at - firstShown()]?.focus();
+}
+
+// Heights of the full-detail tile, for the ruler.
+async function readHeights(tile) {
+  const image = new Image();
+  image.src = `img/${tile.id}-h-0-1024.png`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = image.naturalWidth;
+  const g = canvas.getContext("2d", { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  return ([x, y]) => {
+    const last = canvas.width - 1;
+    const grey = g.getImageData(Math.round(x * last), Math.round(y * last), 1, 1).data[0];
+    return tile.low + (grey / 255) * (tile.high - tile.low);
+  };
+}
+
+function rule(from, to) {
+  const metres = Math.hypot(to[0] - from[0], to[1] - from[1]) * list[at].km * 1000;
+  if (!heights) { $("measure").textContent = distance(metres); return; }
+  const rise = heights(to) - heights(from);
+  const slope = Math.atan2(Math.abs(rise), metres) * 180 / Math.PI;
+  $("measure").textContent = `${distance(metres)} apart, ${rise >= 0 ? "up" : "down"} ${Math.round(Math.abs(rise))} m, average slope ${slope.toFixed(1)}°`;
+}
+
+// ---------- saving ----------
+const dismiss = () => { $("toast").hidden = true; };
+
+function toast(text, action, run, error = false) {
+  const box = $("toast");
+  clearTimeout(toast.timer);
+  box.hidden = false;
+  box.classList.toggle("error", error);
+  box.firstChild.textContent = text;
+  box.lastChild.textContent = action;
+  box.lastChild.onclick = run;
+  if (!error) toast.timer = setTimeout(dismiss, 6000);
+}
+
+// Shows the answer at once and sends it; sends go one after another so none overtakes another.
+function save(tile, inGroup, answer) {
+  const mine = { ...(review[tile.id] ?? {}) };
+  if (answer) mine[inGroup] = answer; else delete mine[inGroup];
+  review[tile.id] = mine;
+  unsaved.set(`${tile.id} ${inGroup}`, { tile: tile.id, group: inGroup, answer });
+  mark();
+  queue = queue.then(send);
+}
+
+async function send() {
+  for (const [key, body] of [...unsaved]) {
+    const reply = await fetch("review.json", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }).catch(() => null);
+    if (!reply?.ok) {
+      toast(`Not saved (${unsaved.size}). Check the server is running, and keep this page open.`, "Retry", () => { queue = queue.then(send); }, true);
+      return;
+    }
+    if (unsaved.get(key) === body) unsaved.delete(key);
+  }
+  if (!$("toast").hidden && $("toast").classList.contains("error")) toast("All saved.", "OK", dismiss);
+}
+addEventListener("beforeunload", (e) => { if (unsaved.size) e.preventDefault(); });
+
+const blank = { fits: null, reference: false, sub_tag: "", reason: "", move_to: "", note: "" };
+
+// Changes only the given parts of a tile's answer.
+function change(tile, parts) {
+  save(tile, group, { ...blank, ...answerOf(tile), ...parts });
+}
+
+function act(key) {
+  const tile = list[at];
+  if (!tile) return;
+  const before = answerOf(tile) ?? null;
+  if (key === "u") {
+    if (!before) return;
+    history.push({ tile, group, before });
+    save(tile, group, null);
+    toast("Verdict cleared.", "Undo", undo);
+    return;
+  }
+  const parts = key === "x" ? { fits: false, reference: false } : { fits: true, reference: key === "r", reason: "", move_to: "" };
+  history.push({ tile, group, before });
+  change(tile, parts);
+  const was = verdictOf(before), now = verdictOf(answerOf(tile));
+  toast(`${tile.park_name}: ${now}${was && was !== now ? ` (was ${was})` : ""}`, "Undo", undo);
+  // "doesn't fit" waits for its reason
+  if (key !== "x" && layout === "one" && $("auto").checked) go(at + 1);
+}
+
+function undo() {
+  const last = history.pop();
+  if (!last) return;
+  dismiss();
+  save(last.tile, last.group, last.before);
+  const index = list.indexOf(last.tile);
+  if (index >= 0) { at = index; render(); }
+}
+
+// ---------- loading ----------
+// The list is fixed until the group or the filter changes, so tiles do not jump while judged.
+function refilter() {
+  list = $("todo").checked ? tiles.filter((t) => !decided(answerOf(t))) : tiles;
+  at = Math.max(0, list.findIndex((t) => !decided(answerOf(t))));   // carry on where you left off
+  $("strip").dataset.list = "";
+  render();
+}
+
+async function getJson(path) {
+  const reply = await fetch(path);
+  if (!reply.ok) throw new Error(`${path}: ${reply.status}`);
+  return reply.json();
+}
+
+function failed() {
+  $("message").hidden = false;
+  $("message").firstChild.textContent = "Could not load the tiles. Check that pnpm sources is still running.";
+  $("many").hidden = $("one").hidden = true;
+}
+
+async function load() {
+  try {
+    if (!groups.length) {
+      const data = await getJson("groups.json");
+      groups = data.groups;
+      $("group").replaceChildren(...groups.map(([g, count]) => new Option(`${name(g)} (${count})`, g)));
+      const asked = location.hash.slice(1);   // a reload keeps the group you were on
+      group = groups.some(([g]) => g === asked) ? asked : data.start;
+      $("group").value = group;
+    }
+    ({ tiles, review } = await getJson(`tiles.json?group=${group}`));
+  } catch {
+    failed();
+    return;
+  }
+  $("message").hidden = true;
+  $("check").textContent = `sources/${group}`;
+  document.title = `Eye Check Sort: sources/${group}`;
+  $("explain").textContent = `Does each tile belong in “${name(group)}”? All of them were put there automatically. Mark about ${GOAL} very clear ones as references: comparison pairs will be made from these.`;
+  history.length = 0;
+  refilter();
+}
+
+// ---------- controls ----------
+for (const button of document.querySelectorAll("[data-act]")) button.onclick = () => act(button.dataset.act);
+for (const [id, key] of [["sub", "sub_tag"], ["note", "note"]]) $(id).onchange = () => change(list[at], { [key]: $(id).value });
+$("move").onchange = () => { change(list[at], { move_to: $("move").value }); $("move").blur(); };
+$("asgrid").onclick = () => setLayout("grid");
+$("asone").onclick = () => setLayout("one");
+$("close").onclick = back;
+$("back").onclick = () => go(at - 1);
+$("forward").onclick = $("onward").onclick = () => go(at + 1);
+$("clear").onclick = () => act("u");
+$("prev").onclick = () => turn(-1);
+$("next").onclick = () => turn(1);
+$("retryload").onclick = load;
+$("todo").onchange = () => { $("todo").blur(); refilter(); };
+for (const id of ["view", "detail"]) $(id).onchange = () => { $(id).blur(); repaint(); };
+const cycle = (id) => { $(id).selectedIndex = ($(id).selectedIndex + 1) % $(id).length; $(id).onchange(); };
+// remembered in this browser, so a blind session stays blind after a reload
+$("tags").checked = localStorage.getItem("eyecheck-tags") !== "off";
+$("tags").onchange = () => { localStorage.setItem("eyecheck-tags", $("tags").checked ? "on" : "off"); $("tags").blur(); mark(); };
+$("link").onchange = () => { views.linked = $("link").checked; $("link").blur(); };
+$("reset").onclick = () => { views.fit(); single.fit(); zoomed(); };
+$("ruler").onclick = () => {
+  ruler = !ruler;
+  $("ruler").setAttribute("aria-pressed", ruler);
+  big?.setRuling(ruler);
+  $("measure").textContent = ruler ? "Drag between two points." : "";
+};
+$("viewbutton").onclick = () => {
+  $("viewbutton").setAttribute("aria-expanded", $("toolbar").classList.toggle("open"));
+};
+$("group").onchange = () => { group = $("group").value; location.hash = group; $("group").blur(); load(); };
+
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $("help").matches(":popover-open") || !list.length) return;
+  if (e.target.matches("input[type=text], select")) {
+    if (e.key === "Escape" || e.key === "Enter") e.target.blur();
+    return;
+  }
+  const key = e.key.toLowerCase(), one = layout === "one";
+  const digit = /^Digit([1-4])$/.exec(e.code)?.[1] ?? /^[1-4]$/.exec(key)?.[0];
+  if (digit && e.shiftKey) { if (one) $("kinds").children[digit - 1]?.click(); }
+  else if (digit && digit < 4) { $("view").value = "sch"[digit - 1]; $("view").onchange(); }
+  else if (["k", "x", "r", "u"].includes(key)) { if (!e.repeat) act(key); }
+  else if (key === "z") undo();
+  else if (key === "g") setLayout(one ? "grid" : "one");
+  else if (key === "h") cycle("view");
+  else if (key === "q") cycle("detail");
+  else if (key === "t") $("tags").click();
+  else if (key === "0") $("reset").click();
+  else if (["+", "=", "-"].includes(key)) {
+    // the picture under the mouse, else the selected one
+    const pane = [...views.panes, ...single.panes].find((p) => p.pointer) ?? (one ? big : [...views.panes][at - firstShown()]);
+    pane?.zoomBy(key === "-" ? 0.5 : 2);
+  }
+  else if (one && key === "escape") back();
+  else if (one && key === "m") $("ruler").click();
+  else if (one && key === "arrowright") go(at + 1);
+  else if (one && key === "arrowleft") go(at - 1);
+  else if (!one && key === "n") turn(1);
+  else if (!one && key === "p") turn(-1);
+  else return;
+  e.preventDefault();
+});
+
+load();
+</script>
+</body>
+</html>

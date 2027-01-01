@@ -4,9 +4,9 @@
 looks much more like them without becoming much slower. Full plan: `../docs/terrain-dataset-plan.md`.
 Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 
-**Last updated:** 2026-12-29
-**Now:** canyon mode (winding rivers, branching gullies) is in Canyon Lands and Mesa Country; ready for the owner to mark (`serve drain 8768`).
-**Next:** fix what those marks show, then direction and rougher surfaces (fix list below).
+**Last updated:** 2027-01-01
+**Now:** the Eye Check Sort page is built (`pnpm sources`); ready for the owner to check the canyon tiles and pick references. Canyon mode (winding rivers, branching gullies) is in Canyon Lands and Mesa Country, ready for the owner to mark (`serve drain 8768`).
+**Next:** make pair building use the references, fix what the marks show, then direction and rougher surfaces (fix list below).
 
 `[x]` done, `[ ]` to do.
 
@@ -68,6 +68,14 @@ Long-term goal (planets, zoom to any detail): [VISION.md](VISION.md).
 - [ ] WP11 Bring the results into the app
   - [ ] GLSL export of River Network (not possible yet: the river tree is built outside the shader)
   - [ ] New presets, 16-bit target loading and scoring, shader export, report
+
+## Testing tools
+
+Plan: [TESTING-TOOL-PLAN.md](TESTING-TOOL-PLAN.md).
+
+- [x] Source check page with a shared viewer (`pnpm sources`)
+- [ ] Owner checks the canyon tiles and picks about 10 references
+- [ ] Pair building skips rejected tiles and uses references first
 
 ## Mark-up page
 

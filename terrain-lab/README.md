@@ -27,6 +27,7 @@ Run them from `terrain-lab` with `pnpm <name>`. Extra arguments pass straight th
 
 | Command | What it does |
 |---|---|
+| `pnpm sources [group] [port]` | Open the source check page: say whether each real tile belongs to its group, and pick reference tiles. Default group `canyon`, port 8770. Verdicts go to `<data root>/reviews/tiles.json`. |
 | `pnpm mark [set] [port]` | Open the drawing page in the browser. You draw on real and generated pairs to say what is right or wrong. Sets: `rivers` (default), `drain`, `drain2`, `wp9`. Default port 8766. |
 | `pnpm mark:make [set]` | Make a new set of pairs for the drawing page. Never rebuild over existing marks. |
 | `pnpm mark:read [set]` | Write out the marks and the marked pictures to `reports/`. |
@@ -87,6 +88,7 @@ manifests/<PARK>.json               park lists, format in contracts/manifest.sch
 cache/                              raw downloads, safe to delete
 heights/                            harness output
 diagnosis/                          cached WP5 runs
+reviews/tiles.json                  your verdicts on real tiles (source check page)
 markup/<set>/                       drawing-page pairs and marks.json — never rebuild over them
 reports/
 ```
