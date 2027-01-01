@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mark up terrain</title>
+<title>Eye Check Mark: mark-up</title>
 <link rel="icon" href="data:,">
 <style>
   body { font: 14px system-ui, sans-serif; background: #111; color: #ddd; margin: 10px; }
+  h1 { font-size: 16px; margin: 0; }
+  .kind { font-size: 12px; font-weight: 600; background: #e8e8e8; color: #111; border-radius: 4px; padding: 2px 7px; vertical-align: 2px; }
+  .check { font: 13px ui-monospace, monospace; color: #9cc8ff; border: 1px solid #456; border-radius: 4px; padding: 2px 6px; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   button, select { font: inherit; padding: 5px 10px; background: #262626; color: #eee; border: 1px solid #555; border-radius: 4px; }
   button[aria-pressed="true"] { border-color: #fff; background: #444; }
@@ -26,29 +29,43 @@
   canvas { touch-action: none; cursor: crosshair; }
   .direction { max-width: 1546px; margin: 0 0 8px; padding: 6px 10px; border-left: 4px solid #ffd23c; background: #1c1c1c; }
   figcaption { min-height: 34px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  #list { max-width: 1546px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 4px 12px; margin-top: 8px; }
+  #list { max-width: 1546px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 4px 12px; margin-top: 8px; }
   .mark { display: flex; gap: 6px; align-items: center; padding: 2px 4px; border-left: 4px solid; }
   .mark:hover { background: #2a2a2a; }
   .mark b { min-width: 2.2em; }
   .mark select, .mark input, .mark button { font: 13px system-ui, sans-serif; padding: 2px 4px; }
   .mark input { flex: 1; min-width: 60px; background: #1c1c1c; color: #eee; border: 1px solid #555; }
-  textarea { width: 100%; max-width: 1546px; font: inherit; background: #1c1c1c; color: #eee; margin-top: 8px; }
+  textarea { box-sizing: border-box; width: 100%; max-width: 1546px; font: inherit; background: #1c1c1c; color: #eee; margin-top: 8px; }
+  .mark { flex-wrap: wrap; }
+  @media (max-width: 700px) {
+    .bar { gap: 5px; }
+    .bar button, .bar select { padding: 2px 7px; }
+  }
+  .touch { display: none; }
+  @media (pointer: coarse) {
+    .keys { display: none; }
+    .touch { display: inline; }
+    button, select, .mark input, .mark select, .mark button { min-height: 44px; }
+    select, textarea, .mark input, .mark select { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
-<p class="direction"><b>DIRECTION:</b> treat the generated picture as a base layer. On it, mark problems with the big shapes
+<details class="direction" open><summary><b>DIRECTION</b></summary>Treat the generated picture as a base layer. On it, mark problems with the big shapes
 (ridges, valleys, slopes). On the real picture, mark in yellow the details you like that are missing: these
-become the list for extra detail layers. The two pictures may not be at the same scale, so do not judge valley widths exactly.</p>
+become the list for extra detail layers. The two pictures may not be at the same scale, so do not judge valley widths exactly.</details>
 <div class="bar">
+  <h1>Eye Check <span class="kind">Mark</span></h1> <span class="check" id="check">markup</span>
   <button id="back">Back</button> <span id="where"></span> <button id="next">Next</button>
   <button id="good" aria-pressed="false">Good (green)</button>
   <button id="bad" aria-pressed="true">Needs work (red)</button>
   <select id="label" aria-label="What the mark is about"></select>
   <button id="undo">Undo mark</button>
+  <button id="pan" aria-pressed="false">Move, do not draw</button>
   <span><button id="out" aria-label="Zoom out">−</button> <span id="level">100%</span> <button id="in" aria-label="Zoom in">+</button> <button id="fit">Whole picture</button></span>
   <label><input type="checkbox" id="link" checked> Zoom both together</label>
   <label><input type="checkbox" id="names"> Show label names</label>
-  <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Height colours</option><option value="h">Heightmap</option></select></label>
+  <label>View <select id="view"><option value="s">Hillshade</option><option value="c">Colour hillshade</option><option value="h">Heightmap</option></select></label>
   <span id="status"></span>
 </div>
 <div class="views">
@@ -57,11 +74,14 @@ become the list for extra detail layers. The two pictures may not be at the same
   <figure><figcaption id="madeName">Generated: draw here</figcaption>
     <div class="pane"><img id="made" alt="Generated terrain"><canvas id="ink"></canvas><div class="map" hidden><img alt=""><i></i></div></div></figure>
 </div>
-<p class="hint">Mouse wheel: zoom at the pointer. Drag with the right or middle button, or hold Space and drag: move. Drag normally: draw. Press 0 for the whole picture. Click the small map to jump.</p>
+<p class="hint"><span class="keys">Mouse wheel: zoom at the pointer. Drag with the right or middle button, or hold Space and drag: move. Drag normally: draw. + and − zoom at the pointer. 1, 2 and 3 change the view. Press 0 for the whole picture. Click the small map to jump.</span>
+<span class="touch">Drag to draw. Pinch to zoom. Turn on "Move, do not draw" to drag a zoomed picture or to scroll the page over a picture.</span></p>
 <div id="list"></div>
 <textarea id="note" rows="3" placeholder="Anything else about this pair"></textarea>
 
 <script type="module">
+import { colours } from "./colours.js";
+
 const LABELS = {
   bad: ["ridges too sharp", "ridges too smooth", "valleys too straight", "rivers end or join badly",
         "missing cliffs", "missing rock lines", "missing flat valley floor", "too regular or repeated",
@@ -73,12 +93,16 @@ const WANTED = [
   "cliffs or rock bands", "fracture grid or blocks", "talus or scree", "smooth rock slabs",
   "one steep side, one gentle", "valley shape or floor", "other",
 ];
-// low to high, relative to each picture's own height range
-const TINTS = [[60, 110, 70], [130, 160, 80], [215, 195, 110], [190, 130, 80], [150, 90, 80], [245, 245, 245]];
 const $ = (id) => document.getElementById(id);
+// the instructions start folded on a phone, so the pictures are near the top
+if (matchMedia("(max-width: 700px)").matches) document.querySelector(".direction").open = false;
 const pairs = await (await fetch("pairs.json")).json();
 const marks = await (await fetch("marks.json")).json();
-let at = 0, good = false, stroke = null;
+let at = 0, good = false, stroke = null, moveOnly = false;
+fetch("check.json").then((reply) => reply.json()).then(({ id }) => {
+  $("check").textContent = id;
+  document.title = `Eye Check Mark: ${id}`;
+}).catch(() => {});
 const coloured = {};
 $("want").replaceChildren(...WANTED.map((text) => new Option(text)));
 
@@ -148,6 +172,8 @@ function frame() {
     $(name).style.transform = `translate(${(0.5 - v.x * v.z) * 100}%, ${(0.5 - v.y * v.z) * 100}%) scale(${v.z})`;
     pane.classList.toggle("sharp", pane.clientWidth * v.z > ($(name).naturalWidth || 1024) * 1.5);
     map.hidden = v.z <= 1.001;
+    // while moving, a swipe over an unzoomed picture scrolls the page
+    $(id).style.touchAction = moveOnly && v.z <= 1.001 ? "pan-y" : "none";
     const box = map.querySelector("i").style;
     box.left = `${(v.x - half) * 100}%`;
     box.top = `${(v.y - half) * 100}%`;
@@ -209,36 +235,10 @@ function list() {
   $("list").replaceChildren(...rows);
 }
 
-async function pixels(url) {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const c = document.createElement("canvas");
-  const size = c.width = c.height = image.naturalWidth;
-  const g = c.getContext("2d");
-  g.drawImage(image, 0, 0);
-  return [c, g, g.getImageData(0, 0, size, size)];
-}
-
-// Height bands and contour lines laid over the hillshade, made here from the two saved pictures.
-async function colours(name) {
-  const [c, g, shade] = await pixels(`img/${name}_s.png`);
-  const [, , height] = await pixels(`img/${name}_h.png`);
-  const h = height.data, out = shade.data, band = (i) => Math.floor(h[i] / 16), row = shade.width * 4;
-  for (let i = 0; i < out.length; i += 4) {
-    const t = h[i] / 255 * (TINTS.length - 1), low = Math.min(TINTS.length - 2, Math.floor(t)), mix = t - low;
-    const edge = (i % row < row - 4 && band(i) !== band(i + 4)) || (i + row < out.length && band(i) !== band(i + row));
-    const light = (0.25 + 0.95 * out[i] / 255) * (edge ? 0.55 : 1);
-    for (let k = 0; k < 3; k++) out[i + k] = (TINTS[low][k] * (1 - mix) + TINTS[low + 1][k] * mix) * light;
-  }
-  g.putImageData(shade, 0, 0);
-  return c.toDataURL();
-}
-
 async function picture(id, name) {
   const view = $("view").value, wanted = `${name}_${view}`;
   $(id).dataset.wanted = wanted;
-  const url = view === "c" ? await (coloured[name] ??= colours(name)) : `img/${wanted}.png`;
+  const url = view === "c" ? await (coloured[name] ??= colours(`img/${name}_s.png`, `img/${name}_h.png`)) : `img/${wanted}.png`;
   if ($(id).dataset.wanted !== wanted) return;   // the pair may have changed meanwhile
   $(id).src = url;
   $(id).parentElement.querySelector(".map img").src = url;
@@ -270,15 +270,32 @@ const point = (e) => {
   return [(u - 0.5) / view.z + view.x, (v - 0.5) / view.z + view.y]
     .map((n) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000);
 };
-let space = false, grab = null;
+let space = false, grab = null, pinch = null, hover = null;   // hover: the mouse over a picture
+const fingers = new Map();
+const gap = () => {
+  const [a, b] = [...fingers.values()];
+  return { apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+};
 for (const [id, real] of PANES) {
   const canvas = $(id), map = canvas.parentElement.querySelector(".map");
   canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (stroke || grab) return;
     canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType === "touch") fingers.set(e.pointerId, e);
+    if (fingers.size === 2) {   // a second finger: zoom, and drop what the first one began
+      if (stroke) {
+        const strokes = entry().strokes;
+        strokes.splice(strokes.length - 1, 1);
+        stroke = null;
+        draw();
+      }
+      grab = null;
+      pinch = gap();
+      return;
+    }
+    if (stroke || grab || pinch) return;
     last = id;
-    if (e.button !== 0 || space) {
+    if (e.button !== 0 || space || moveOnly) {
       grab = [e.clientX, e.clientY];
       canvas.classList.add("moving");
       return;
@@ -288,8 +305,16 @@ for (const [id, real] of PANES) {
     stroke.id = freeId(entry().strokes);
     entry().strokes.push(stroke);
   });
+  canvas.addEventListener("pointerleave", () => { hover = null; });
   canvas.addEventListener("pointermove", (e) => {
-    if (grab) {
+    if (e.pointerType === "mouse") hover = [id, ...across(e)];
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e);
+    if (pinch) {
+      if (fingers.size !== 2) return;
+      const now = gap(), box = canvas.getBoundingClientRect();
+      zoom(id, now.apart / pinch.apart, (now.x - box.left) / box.width, (now.y - box.top) / box.height);
+      pinch = now;
+    } else if (grab) {
       const view = views[id], width = canvas.clientWidth * view.z;
       view.x -= (e.clientX - grab[0]) / width;
       view.y -= (e.clientY - grab[1]) / width;
@@ -300,7 +325,12 @@ for (const [id, real] of PANES) {
       draw();
     }
   });
-  const end = () => {
+  const end = (e) => {
+    fingers.delete(e.pointerId);
+    if (pinch) {
+      if (!fingers.size) pinch = null;
+      return;
+    }
     canvas.classList.remove("moving");
     grab = null;
     if (!stroke) return;
@@ -336,8 +366,13 @@ addEventListener("keydown", (e) => {
     space = true;
     document.body.classList.add("space");
   } else if (e.key === "0") fit();
-  else if (e.key === "+" || e.key === "=") zoom(last, 1.5);
-  else if (e.key === "-") zoom(last, 1 / 1.5);
+  else if (["+", "=", "-"].includes(e.key)) {
+    const [id, u, v] = hover ?? [last];
+    zoom(id, e.key === "-" ? 1 / 1.5 : 1.5, u, v);
+  } else if (["1", "2", "3"].includes(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    $("view").value = "sch"[e.key - 1];
+    show();
+  }
 });
 const release = () => { space = false; document.body.classList.remove("space"); };
 addEventListener("keyup", (e) => {
@@ -354,6 +389,7 @@ $("good").onclick = () => setVerdict(true);
 $("bad").onclick = () => setVerdict(false);
 $("undo").onclick = () => { entry().strokes.pop(); draw(); list(); save(); };
 $("names").onchange = draw;
+$("pan").onclick = () => { moveOnly = !moveOnly; $("pan").setAttribute("aria-pressed", moveOnly); frame(); };
 $("view").onchange = show;
 $("back").onclick = () => move(-1);
 $("next").onclick = () => move(1);

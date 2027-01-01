@@ -24,6 +24,7 @@ PORT = 8766
 SIZE = 1024   # the tiles' own resolution, so zooming in shows real detail
 APP = "/terrain-lab/harness/page.html?app"
 PAGE = Path(__file__).with_name("markup.html")
+COLOURS = Path(__file__).with_name("web") / "colours.js"
 REPORTS = Path(__file__).resolve().parents[1] / "reports"
 # name: list of (app preset, real landform groups to show beside it, number of pairs)
 SETS = {
@@ -155,6 +156,10 @@ def handler(name: str):
             image = folder(name) / "img" / Path(path).name
             if path == "/":
                 self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif path == "/colours.js":
+                self.reply(COLOURS.read_bytes(), "text/javascript; charset=utf-8")
+            elif path == "/check.json":
+                self.reply(json.dumps({"id": f"markup/{name}"}).encode(), "application/json")
             elif path == "/pairs.json":
                 self.reply((folder(name) / "pairs.json").read_bytes(), "application/json")
             elif path == "/marks.json":
